@@ -1,26 +1,118 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Brand / UI from screenshot */
+  --fb-pink: #e91e63;
+  --fb-pink-deep: #c2185b;
+  --fb-pink-soft: #f06292;
+  --fb-pink-wash: #fce4ec;
+  --fb-pink-mist: #fef2f4;
+  --fb-sidebar: #fef2f4;
+  --fb-ink: #111827;
+  --fb-charcoal: #374151;
+  --fb-mute: #6b7280;
+  --fb-line: #e5e7eb;
+  --fb-cream: #f8f9fa;
+  --fb-white: #ffffff;
+  --fb-green: #16a34a;
+  --fb-red: #dc2626;
+  --fb-orange: #f59e0b;
+  --fb-purple: #8b5cf6;
+  --fb-blue: #3b82f6;
+  --fb-teal: #14b8a6;
+  --background: var(--fb-cream);
+  --foreground: var(--fb-ink);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-fb-pink: var(--fb-pink);
+  --color-fb-pink-deep: var(--fb-pink-deep);
+  --color-fb-pink-soft: var(--fb-pink-soft);
+  --color-fb-pink-wash: var(--fb-pink-wash);
+  --color-fb-pink-mist: var(--fb-pink-mist);
+  --color-fb-sidebar: var(--fb-sidebar);
+  --color-fb-ink: var(--fb-ink);
+  --color-fb-charcoal: var(--fb-charcoal);
+  --color-fb-mute: var(--fb-mute);
+  --color-fb-line: var(--fb-line);
+  --color-fb-cream: var(--fb-cream);
+  --color-fb-white: var(--fb-white);
+  --color-fb-green: var(--fb-green);
+  --color-fb-red: var(--fb-red);
+  --color-fb-orange: var(--fb-orange);
+  --color-fb-purple: var(--fb-purple);
+  --color-fb-blue: var(--fb-blue);
+  --color-fb-teal: var(--fb-teal);
+  --font-sans: var(--font-body);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-body), system-ui, sans-serif;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--fb-pink) 30%, transparent);
+  color: white;
+}
+
+.admin-card {
+  border: 1px solid var(--fb-line);
+  background: var(--fb-white);
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+.admin-btn {
+  display: inline-flex;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 8px;
+  border: 1px solid #111827;
+  background: #fff;
+  padding: 0 14px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #111827;
+  transition: 0.15s ease;
+}
+
+.admin-btn:hover {
+  background: #f9fafb;
+}
+
+.admin-btn-muted {
+  border-color: #d1d5db;
+  background: #f3f4f6;
+  color: #6b7280;
+}
+
+.admin-btn-muted:hover {
+  background: #e5e7eb;
+  color: #374151;
+}
+
+.admin-btn-primary {
+  border-color: var(--fb-pink);
+  background: var(--fb-pink);
+  color: #fff;
+}
+
+.admin-btn-primary:hover {
+  background: var(--fb-pink-deep);
+  border-color: var(--fb-pink-deep);
+}
+
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: #f3c1d4 transparent;
 }
