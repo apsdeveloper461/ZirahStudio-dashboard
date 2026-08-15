@@ -207,6 +207,8 @@ function toCustomer(row: ShopCustomer): Customer {
     joined: formatDate(row.createdAt),
     address,
     city,
+    postalCode: "—",
+    province: "—",
     country: PAKISTAN,
     orders,
     coupons,
