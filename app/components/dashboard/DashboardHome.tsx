@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   quickActions,
   recentOrders,
@@ -181,9 +182,9 @@ export default function DashboardHome() {
         <article className="admin-card overflow-hidden p-4 sm:p-5">
           <div className="mb-4 flex items-center justify-between">
             <h3 className="text-sm font-semibold text-fb-ink">Recent Orders</h3>
-            <button type="button" className="text-xs font-semibold text-fb-pink">
+            <Link href="/orders" className="text-xs font-semibold text-fb-pink">
               View All
-            </button>
+            </Link>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[320px] text-left text-sm">

@@ -4,12 +4,16 @@ type LineChartProps = {
   data: Point[];
   maxY?: number;
   filled?: boolean;
+  color?: string;
+  gradientId?: string;
 };
 
 export default function LineChart({
   data,
   maxY,
   filled = false,
+  color = "#ea0066",
+  gradientId = "fbFill",
 }: LineChartProps) {
   const width = 560;
   const height = 220;
@@ -30,7 +34,12 @@ export default function LineChart({
 
   const yTicks = [0, 0.25, 0.5, 0.75, 1].map((t) => ({
     y: padY + chartH - t * chartH,
-    label: t === 0 ? "0" : `${Math.round((peak * t) / 1000)}K`,
+    label:
+      t === 0
+        ? "0"
+        : peak >= 1000
+          ? `${Math.round((peak * t) / 1000)}K`
+          : `${Math.round(peak * t)}`,
   }));
 
   return (
@@ -64,13 +73,13 @@ export default function LineChart({
         ))}
 
         {filled ? (
-          <polygon points={area} fill="url(#fbFill)" opacity="0.9" />
+          <polygon points={area} fill={`url(#${gradientId})`} opacity="0.9" />
         ) : null}
 
         <polyline
           points={line}
           fill="none"
-          stroke="#ea0066"
+          stroke={color}
           strokeWidth="2.5"
           strokeLinejoin="round"
           strokeLinecap="round"
@@ -83,7 +92,7 @@ export default function LineChart({
             cy={p.y}
             r="4"
             fill="#fff"
-            stroke="#ea0066"
+            stroke={color}
             strokeWidth="2"
           />
         ))}
@@ -102,9 +111,9 @@ export default function LineChart({
         ))}
 
         <defs>
-          <linearGradient id="fbFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#ea0066" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="#ea0066" stopOpacity="0.02" />
+          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={color} stopOpacity="0.28" />
+            <stop offset="100%" stopColor={color} stopOpacity="0.02" />
           </linearGradient>
         </defs>
       </svg>

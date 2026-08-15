@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { navItems } from "@/app/data/dashboard";
 import { IconChevronDown, IconHeadset, NavIcon } from "./icons";
+import { badgeLabel, useNotifications } from "./NotificationsProvider";
 
 type SidebarProps = {
   open: boolean;
@@ -19,6 +20,25 @@ function isChildActive(pathname: string, href: string, label: string) {
   if (label === "Add New Category") return pathname === "/categories/new";
   if (label === "Category Order") return pathname === "/categories/order";
   if (label === "Subcategories") return pathname.startsWith("/subcategories");
+  if (label === "All Coupons") return pathname === "/coupons";
+  if (label === "Add New Coupon") return pathname === "/coupons/new";
+  if (label === "Usage Report") return pathname === "/coupons/usage";
+  if (label === "Sales Report") return pathname === "/reports";
+  if (label === "Order Report") return pathname === "/reports/orders";
+  if (label === "Customer Report") return pathname === "/reports/customers";
+  if (label === "Product Report") return pathname === "/reports/products";
+  if (label === "Coupon Report") return pathname === "/reports/coupons";
+  if (label === "Refund Report") return pathname === "/reports/refunds";
+  if (label === "Website Visitors") return pathname === "/reports/visitors";
+  if (label === "General Settings") return pathname === "/settings";
+  if (label === "Store Settings") return pathname === "/settings/store";
+  if (label === "Payment Methods") return pathname === "/settings/payment";
+  if (label === "Shipping Settings") return pathname === "/settings/shipping";
+  if (label === "Tax Settings") return pathname === "/settings/tax";
+  if (label === "Email Settings") return pathname === "/settings/email";
+  if (label === "SMS Settings") return pathname === "/settings/sms";
+  if (label === "Social Media") return pathname === "/settings/social";
+  if (label === "SEO Settings") return pathname === "/settings/seo";
   if (href.includes("#")) return false;
   return pathname === href.split("#")[0];
 }
@@ -26,6 +46,16 @@ function isChildActive(pathname: string, href: string, label: string) {
 export default function Sidebar({ open, onClose }: SidebarProps) {
   const pathname = usePathname();
   const [expanded, setExpanded] = useState<string | null>(null);
+  const { counts } = useNotifications();
+
+  function itemBadge(label: string) {
+    if (label === "Orders") return counts.orders;
+    if (label === "Customers") return counts.customers;
+    if (label === "Coupons") return counts.coupons;
+    if (label === "Reviews") return counts.reviews;
+    if (label === "Website Users") return counts.users;
+    return 0;
+  }
 
   useEffect(() => {
     if (pathname.startsWith("/products")) setExpanded("Products");
@@ -34,6 +64,12 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
       pathname.startsWith("/subcategories")
     ) {
       setExpanded("Categories");
+    } else if (pathname.startsWith("/coupons")) {
+      setExpanded("Coupons");
+    } else if (pathname.startsWith("/reports")) {
+      setExpanded("Reports");
+    } else if (pathname.startsWith("/settings")) {
+      setExpanded("Settings");
     }
   }, [pathname]);
 
@@ -113,6 +149,11 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
                         ) : null}
                         <NavIcon name={item.icon} />
                         <span className="flex-1 text-left">{item.label}</span>
+                        {badgeLabel(itemBadge(item.label)) ? (
+                          <span className="mr-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#ef4444] px-1 text-[10px] font-bold text-white">
+                            {badgeLabel(itemBadge(item.label))}
+                          </span>
+                        ) : null}
                         <IconChevronDown
                           className={`text-current transition ${isOpen ? "rotate-180" : ""}`}
                         />
@@ -160,6 +201,11 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
                       ) : null}
                       <NavIcon name={item.icon} />
                       <span className="flex-1">{item.label}</span>
+                      {badgeLabel(itemBadge(item.label)) ? (
+                        <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#ef4444] px-1 text-[10px] font-bold text-white">
+                          {badgeLabel(itemBadge(item.label))}
+                        </span>
+                      ) : null}
                     </Link>
                   )}
                 </li>

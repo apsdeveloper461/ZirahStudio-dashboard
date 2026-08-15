@@ -1,9 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  createProduct,
+  fetchCategories,
+  fetchProduct,
+  updateProduct,
+  uploadImage,
+  type Category,
+} from "@/app/lib/api";
 
-const sizes = ["32", "34", "36", "38", "40", "42"];
+const numberSizePresets = ["32", "34", "36", "38", "40", "42"];
+const letterSizePresets = ["A", "B", "C", "D", "XS", "S", "M", "L", "XL"];
 
 const colors = [
   { name: "Black", value: "#111111" },
@@ -15,13 +25,6 @@ const colors = [
   { name: "Purple", value: "#7c3aed" },
   { name: "Red", value: "#dc2626" },
   { name: "Grey", value: "#9ca3af" },
-];
-
-const sampleImages = [
-  { label: "Black", tone: "#f3f4f6" },
-  { label: "Pink", tone: "#fce7f3" },
-  { label: "Skin", tone: "#ffedd5" },
-  { label: "Beige", tone: "#f5f0e8" },
 ];
 
 function FieldLabel({
@@ -80,49 +83,176 @@ function slugify(value: string) {
     .replace(/(^-|-$)/g, "");
 }
 
-export default function AddProductPage() {
-  const [name, setName] = useState("Lace Push Up Bra");
-  const [sku, setSku] = useState("FB-BRA-1001");
-  const [shortDesc, setShortDesc] = useState(
-    "Soft lace push-up bra with everyday comfort.",
-  );
-  const [fullDesc, setFullDesc] = useState(
-    "Premium lace push-up bra designed for lift, comfort, and all-day confidence.",
-  );
-  const [selectedSizes, setSelectedSizes] = useState<string[]>(["32", "34", "36"]);
-  const [selectedColors, setSelectedColors] = useState<string[]>([
-    "Black",
-    "Pink",
-    "Skin",
-  ]);
-  const [sameForAll, setSameForAll] = useState(true);
-  const [regularPrice, setRegularPrice] = useState("2499");
-  const [salePrice, setSalePrice] = useState("2199");
-  const [costPrice, setCostPrice] = useState("1200");
+export default function AddProductPage({ productId }: { productId?: string }) {
+  const router = useRouter();
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const editing = Boolean(productId);
+
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [name, setName] = useState("");
+  const [sku, setSku] = useState("");
+  const [shortDesc, setShortDesc] = useState("");
+  const [fullDesc, setFullDesc] = useState("");
+  const [parentCategory, setParentCategory] = useState("");
+  const [subCategory, setSubCategory] = useState("");
+  const [selectedBands, setSelectedBands] = useState<string[]>([]);
+  const [selectedLetters, setSelectedLetters] = useState<string[]>([]);
+  const [customBand, setCustomBand] = useState("");
+  const [customLetter, setCustomLetter] = useState("");
+  const [selectedColors, setSelectedColors] = useState<string[]>([]);
+  const [regularPrice, setRegularPrice] = useState("");
+  const [salePrice, setSalePrice] = useState("");
+  const [costPrice, setCostPrice] = useState("");
+  const [stock, setStock] = useState("0");
   const [lowStock, setLowStock] = useState("10");
   const [stockStatus, setStockStatus] = useState("In Stock");
   const [allowBackorders, setAllowBackorders] = useState(false);
   const [brand, setBrand] = useState("FemaleBazaar");
-  const [material, setMaterial] = useState("Lace, Soft Cotton");
+  const [material, setMaterial] = useState("");
   const [gender, setGender] = useState("Female");
-  const [care, setCare] = useState("Hand wash cold. Do not bleach.");
+  const [care, setCare] = useState("");
   const [returnPolicy, setReturnPolicy] = useState("7 Days Easy Return");
-  const [metaTitle, setMetaTitle] = useState("Lace Push Up Bra | FemaleBazaar");
-  const [metaDesc, setMetaDesc] = useState(
-    "Shop Lace Push Up Bra for soft lift and everyday comfort.",
-  );
-  const [slug, setSlug] = useState("lace-push-up-bra");
-  const [keywords, setKeywords] = useState("bra, lace bra, push up bra");
+  const [metaTitle, setMetaTitle] = useState("");
+  const [metaDesc, setMetaDesc] = useState("");
+  const [slug, setSlug] = useState("");
+  const [slugLocked, setSlugLocked] = useState(false);
+  const [keywords, setKeywords] = useState("");
+  const [isNew, setIsNew] = useState(true);
+  const [isBestSeller, setIsBestSeller] = useState(false);
+  const [rating, setRating] = useState("5");
+  const [reviewCount, setReviewCount] = useState("0");
+  const [soldCount, setSoldCount] = useState("0");
+  const [viewingCount, setViewingCount] = useState("15");
+  const [fakeReviews, setFakeReviews] = useState<
+    { name: string; rating: number; comment: string; images?: string[] }[]
+  >([]);
+  const [newReviewName, setNewReviewName] = useState("");
+  const [newReviewRating, setNewReviewRating] = useState("5");
+  const [newReviewComment, setNewReviewComment] = useState("");
+  const [newReviewFiles, setNewReviewFiles] = useState<File[]>([]);
+  const [addingReview, setAddingReview] = useState(false);
+  const [loadedCategoryId, setLoadedCategoryId] = useState("");
+  const [imageFiles, setImageFiles] = useState<File[]>([]);
+  const [existingImages, setExistingImages] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(editing);
+  const [error, setError] = useState("");
 
+  const parents = useMemo(
+    () => categories.filter((item) => !item.parent_id),
+    [categories],
+  );
+  const subs = useMemo(
+    () => categories.filter((item) => item.parent_id === parentCategory),
+    [categories, parentCategory],
+  );
   const activeColors = useMemo(
     () => colors.filter((c) => selectedColors.includes(c.name)),
     [selectedColors],
   );
+  const imagePreviews = useMemo(
+    () => [
+      ...existingImages,
+      ...imageFiles.map((file) => URL.createObjectURL(file)),
+    ],
+    [existingImages, imageFiles],
+  );
 
-  function toggleSize(size: string) {
-    setSelectedSizes((list) =>
-      list.includes(size) ? list.filter((s) => s !== size) : [...list, size],
-    );
+  useEffect(() => {
+    return () => {
+      imagePreviews.forEach((url) => {
+        if (url.startsWith("blob:")) URL.revokeObjectURL(url);
+      });
+    };
+  }, [imagePreviews]);
+
+  useEffect(() => {
+    fetchCategories("all")
+      .then(({ items }) => setCategories(items))
+      .catch(() => setError("Could not load categories"));
+  }, []);
+
+  useEffect(() => {
+    if (!loadedCategoryId || !categories.length) return;
+    const row = categories.find((item) => item.id === loadedCategoryId);
+    if (!row) return;
+    if (row.parent_id) {
+      setParentCategory(row.parent_id);
+      setSubCategory(row.id);
+    } else {
+      setParentCategory(row.id);
+      setSubCategory("");
+    }
+  }, [loadedCategoryId, categories]);
+
+  useEffect(() => {
+    if (!productId) return;
+    let cancelled = false;
+    fetchProduct(productId)
+      .then(({ item }) => {
+        if (cancelled) return;
+        setName(item.name);
+        setSku(item.sku || "");
+        setShortDesc(item.short_description);
+        setFullDesc(item.description);
+        setSelectedBands(item.size_bands?.length ? item.size_bands : item.sizes.filter((s) => /^\d+$/.test(s)));
+        setSelectedLetters(
+          item.size_letters?.length
+            ? item.size_letters
+            : item.sizes.filter((s) => !/^\d+$/.test(s)),
+        );
+        setSelectedColors(item.colors.map((color) => color.name));
+        setRegularPrice(item.price ? String(item.price) : "");
+        setSalePrice(item.sale_price ? String(item.sale_price) : "");
+        setCostPrice(item.cost_price ? String(item.cost_price) : "");
+        setStock(String(item.stock ?? 0));
+        setLowStock(String(item.low_stock_threshold ?? 10));
+        setStockStatus(item.stock_status || "In Stock");
+        setAllowBackorders(item.allow_backorders);
+        setBrand(item.brand || "FemaleBazaar");
+        setMaterial(item.material);
+        setGender(item.gender || "Female");
+        setCare(item.fabric_care.join("\n"));
+        setReturnPolicy(item.return_policy || "7 Days Easy Return");
+        setMetaTitle(item.meta_title);
+        setMetaDesc(item.meta_description);
+        setSlug(item.slug);
+        setSlugLocked(true);
+        setKeywords(item.meta_keywords);
+        setIsNew(item.is_new);
+        setIsBestSeller(item.is_best_seller);
+        setRating(String(item.rating ?? 5));
+        setReviewCount(String(item.review_count ?? 0));
+        setSoldCount(String(item.sold_count ?? 0));
+        setViewingCount(String(item.viewing_count ?? 15));
+        setFakeReviews(item.fake_reviews || []);
+        setExistingImages(
+          item.images.length ? item.images : item.image_url ? [item.image_url] : [],
+        );
+        setLoadedCategoryId(item.category_id || "");
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Could not load product");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [productId]);
+
+  function toggleValue(list: string[], value: string, setter: (next: string[]) => void) {
+    setter(list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
+  }
+
+  function addCustom(value: string, list: string[], setter: (next: string[]) => void, clear: (v: string) => void) {
+    const next = value.trim().toUpperCase();
+    if (!next) return;
+    if (!list.includes(next)) setter([...list, next]);
+    clear("");
   }
 
   function toggleColor(color: string) {
@@ -131,13 +261,101 @@ export default function AddProductPage() {
     );
   }
 
+  function pickImages(files: FileList | null) {
+    if (!files?.length) return;
+    const next = Array.from(files).filter((file) => file.type.startsWith("image/"));
+    if (!next.length) {
+      window.alert("Please choose image files.");
+      return;
+    }
+    setImageFiles((list) => [...list, ...next]);
+  }
+
+  async function save(nextStatus: string) {
+    try {
+      setSaving(true);
+      setError("");
+      if (!name.trim()) {
+        setError("Product name is required");
+        return;
+      }
+      if (!parentCategory) {
+        setError("Pick a category");
+        return;
+      }
+      if (!regularPrice) {
+        setError("Regular price is required");
+        return;
+      }
+
+      const uploaded: string[] = [];
+      for (const file of imageFiles) {
+        uploaded.push(await uploadImage(file, "products"));
+      }
+      const images = [...existingImages, ...uploaded];
+
+      const payload = {
+        name: name.trim(),
+        slug,
+        sku: sku.trim() || null,
+        short_description: shortDesc,
+        description: fullDesc,
+        category_id: subCategory || parentCategory,
+        image_url: images[0] || null,
+        images,
+        price: Number(regularPrice),
+        sale_price: salePrice ? Number(salePrice) : null,
+        cost_price: costPrice ? Number(costPrice) : null,
+        stock: Number(stock || 0),
+        stock_status: stockStatus,
+        low_stock_threshold: Number(lowStock || 10),
+        allow_backorders: allowBackorders,
+        status: nextStatus,
+        sizes: { bands: selectedBands, letters: selectedLetters },
+        size_bands: selectedBands,
+        size_letters: selectedLetters,
+        colors: activeColors,
+        fabric_care: care.split("\n").map((line) => line.trim()).filter(Boolean),
+        brand,
+        material,
+        gender,
+        return_policy: returnPolicy,
+        is_new: isNew,
+        is_best_seller: isBestSeller,
+        rating: Number(rating || 5),
+        review_count: Number(reviewCount || 0),
+        sold_count: Number(soldCount || 0),
+        viewing_count: Number(viewingCount || 0),
+        fake_reviews: fakeReviews,
+        meta_title: metaTitle,
+        meta_description: metaDesc,
+        meta_keywords: keywords,
+      };
+
+      if (productId) await updateProduct(productId, payload);
+      else await createProduct(payload);
+      router.push("/products");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save product");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <main className="px-4 py-8 text-sm text-fb-mute sm:px-6">
+        Loading product...
+      </main>
+    );
+  }
+
   return (
     <main className="px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-8">
-      {/* Header */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-fb-ink sm:text-3xl">
-            Add New Product
+            {editing ? "Edit Product" : "Add New Product"}
           </h1>
           <p className="mt-1 text-sm text-fb-mute">
             <Link href="/" className="hover:text-fb-pink">
@@ -148,7 +366,9 @@ export default function AddProductPage() {
               Products
             </Link>
             <span className="mx-1.5">›</span>
-            <span className="text-fb-ink">Add New Product</span>
+            <span className="text-fb-ink">
+              {editing ? "Edit Product" : "Add New Product"}
+            </span>
           </p>
         </div>
 
@@ -161,20 +381,29 @@ export default function AddProductPage() {
           </Link>
           <button
             type="button"
-            className="inline-flex h-10 items-center rounded-xl border border-fb-line bg-white px-3 text-xs font-semibold text-fb-charcoal"
+            disabled={saving}
+            onClick={() => save("Inactive")}
+            className="inline-flex h-10 items-center rounded-xl border border-fb-line bg-white px-3 text-xs font-semibold text-fb-charcoal disabled:opacity-60"
           >
             Save as Draft
           </button>
           <button
             type="button"
-            className="inline-flex h-10 flex-1 items-center justify-center rounded-xl bg-fb-pink px-4 text-xs font-bold tracking-wide text-white uppercase transition hover:bg-fb-pink-deep sm:flex-none"
+            disabled={saving}
+            onClick={() => save("Active")}
+            className="inline-flex h-10 flex-1 items-center justify-center rounded-xl bg-fb-pink px-4 text-xs font-bold tracking-wide text-white uppercase transition hover:bg-fb-pink-deep disabled:opacity-60 sm:flex-none"
           >
-            Publish Product
+            {saving ? "Saving..." : editing ? "Update Product" : "Publish Product"}
           </button>
         </div>
       </div>
 
-      {/* Info + Media */}
+      {error ? (
+        <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+          {error}
+        </p>
+      ) : null}
+
       <section className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-[1.4fr_0.9fr]">
         <article className="admin-card p-4 sm:p-5">
           <h2 className="text-sm font-semibold text-fb-ink sm:text-base">
@@ -188,18 +417,52 @@ export default function AddProductPage() {
                 value={name}
                 onChange={(e) => {
                   setName(e.target.value);
-                  setSlug(slugify(e.target.value));
+                  if (!slugLocked) setSlug(slugify(e.target.value));
                 }}
                 className="h-11 w-full rounded-xl border border-fb-line px-3 text-sm outline-none focus:border-fb-pink"
               />
             </div>
             <div>
-              <FieldLabel required>SKU (Stock Keeping Unit)</FieldLabel>
+              <FieldLabel>SKU (Stock Keeping Unit)</FieldLabel>
               <input
                 value={sku}
                 onChange={(e) => setSku(e.target.value)}
                 className="h-11 w-full rounded-xl border border-fb-line px-3 text-sm outline-none focus:border-fb-pink"
               />
+            </div>
+            <div>
+              <FieldLabel required>Category</FieldLabel>
+              <select
+                value={parentCategory}
+                onChange={(e) => {
+                  setParentCategory(e.target.value);
+                  setSubCategory("");
+                }}
+                className="h-11 w-full rounded-xl border border-fb-line bg-white px-3 text-sm outline-none"
+              >
+                <option value="">Select category</option>
+                {parents.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <FieldLabel>Subcategory</FieldLabel>
+              <select
+                value={subCategory}
+                onChange={(e) => setSubCategory(e.target.value)}
+                disabled={!subs.length}
+                className="h-11 w-full rounded-xl border border-fb-line bg-white px-3 text-sm outline-none disabled:bg-fb-cream"
+              >
+                <option value="">None</option>
+                {subs.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 
@@ -221,26 +484,12 @@ export default function AddProductPage() {
 
           <div className="mt-3">
             <FieldLabel>Full Description</FieldLabel>
-            <div className="overflow-hidden rounded-xl border border-fb-line">
-              <div className="flex flex-wrap gap-1 border-b border-fb-line bg-fb-cream/70 px-2 py-2 text-xs text-fb-mute">
-                {["B", "I", "U", "• List", "1. List", "Link", "Image"].map(
-                  (tool) => (
-                    <span
-                      key={tool}
-                      className="rounded-md border border-fb-line bg-white px-2 py-1 font-semibold"
-                    >
-                      {tool}
-                    </span>
-                  ),
-                )}
-              </div>
-              <textarea
-                value={fullDesc}
-                onChange={(e) => setFullDesc(e.target.value)}
-                rows={7}
-                className="w-full px-3 py-3 text-sm outline-none"
-              />
-            </div>
+            <textarea
+              value={fullDesc}
+              onChange={(e) => setFullDesc(e.target.value)}
+              rows={7}
+              className="w-full rounded-xl border border-fb-line px-3 py-3 text-sm outline-none focus:border-fb-pink"
+            />
           </div>
         </article>
 
@@ -250,56 +499,60 @@ export default function AddProductPage() {
           </h2>
 
           <div className="mt-4">
-            <FieldLabel required>Product Images</FieldLabel>
-            <div className="flex min-h-[140px] flex-col items-center justify-center rounded-2xl border border-dashed border-fb-pink/40 bg-fb-pink-mist/50 px-4 py-6 text-center">
+            <FieldLabel>Product Images</FieldLabel>
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              multiple
+              className="hidden"
+              onChange={(e) => {
+                pickImages(e.target.files);
+                e.currentTarget.value = "";
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => imageInputRef.current?.click()}
+              className="flex min-h-[140px] w-full flex-col items-center justify-center rounded-2xl border border-dashed border-fb-pink/40 bg-fb-pink-mist/50 px-4 py-6 text-center"
+            >
               <p className="text-sm font-semibold text-fb-ink">
-                Drag & drop images here
+                Click to upload images
               </p>
-              <p className="mt-1 text-xs text-fb-mute">
-                PNG, JPG up to 5MB each
-              </p>
-              <button
-                type="button"
-                className="mt-3 inline-flex h-9 items-center rounded-xl bg-fb-pink px-4 text-xs font-bold text-white uppercase"
-              >
-                Browse Files
-              </button>
-            </div>
+              <p className="mt-1 text-xs text-fb-mute">PNG, JPG, WEBP up to 8MB</p>
+            </button>
 
-            <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-5">
-              {sampleImages.map((img) => (
-                <div
-                  key={img.label}
-                  className="relative aspect-square overflow-hidden rounded-xl border border-fb-line"
-                  style={{ backgroundColor: img.tone }}
-                >
-                  <span className="absolute inset-0 flex items-center justify-center text-[10px] font-semibold text-fb-mute">
-                    {img.label}
-                  </span>
-                </div>
-              ))}
-              <button
-                type="button"
-                className="flex aspect-square items-center justify-center rounded-xl border border-dashed border-fb-line text-xl text-fb-mute hover:border-fb-pink hover:text-fb-pink"
-              >
-                +
-              </button>
-            </div>
-          </div>
-
-          <div className="mt-5">
-            <FieldLabel>Product Video</FieldLabel>
-            <div className="flex min-h-[110px] flex-col items-center justify-center rounded-2xl border border-dashed border-fb-line bg-fb-cream/50 px-4 py-5 text-center">
-              <p className="text-sm font-medium text-fb-ink">Upload product video</p>
-              <p className="mt-1 text-xs text-fb-mute">
-                MP4, WebM · Max 50MB · Optional
-              </p>
-            </div>
+            {imagePreviews.length ? (
+              <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-5">
+                {imagePreviews.map((src, index) => (
+                  <div
+                    key={`${src}-${index}`}
+                    className="relative aspect-square overflow-hidden rounded-xl border border-fb-line"
+                  >
+                    <img src={src} alt="" className="h-full w-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (index < existingImages.length) {
+                          setExistingImages((list) => list.filter((_, i) => i !== index));
+                        } else {
+                          setImageFiles((list) =>
+                            list.filter((_, i) => i !== index - existingImages.length),
+                          );
+                        }
+                      }}
+                      className="absolute top-1 right-1 rounded-full bg-white/90 px-1.5 text-xs text-rose-600"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : null}
           </div>
         </article>
       </section>
 
-      {/* Variants */}
       <section className="admin-card mt-4 p-4 sm:p-5">
         <h2 className="text-sm font-semibold text-fb-ink sm:text-base">
           Variants — Size, Color & Stock
@@ -307,16 +560,19 @@ export default function AddProductPage() {
 
         <div className="mt-4 grid grid-cols-1 gap-5 lg:grid-cols-2">
           <div>
-            <FieldLabel>Select Sizes</FieldLabel>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-              {sizes.map((size) => {
-                const active = selectedSizes.includes(size);
+            <FieldLabel>Number sizes</FieldLabel>
+            <p className="mb-2 text-[11px] text-fb-mute">
+              Line 1 on website: 32, 34, 36... Add any custom number too.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {[...new Set([...numberSizePresets, ...selectedBands])].map((size) => {
+                const active = selectedBands.includes(size);
                 return (
                   <button
                     key={size}
                     type="button"
-                    onClick={() => toggleSize(size)}
-                    className={`rounded-xl border px-2 py-2 text-sm font-semibold ${
+                    onClick={() => toggleValue(selectedBands, size, setSelectedBands)}
+                    className={`min-w-12 rounded-xl border px-3 py-2 text-sm font-semibold ${
                       active
                         ? "border-fb-pink bg-fb-pink-wash text-fb-pink"
                         : "border-fb-line bg-white text-fb-charcoal"
@@ -327,17 +583,69 @@ export default function AddProductPage() {
                 );
               })}
             </div>
-            <button
-              type="button"
-              className="mt-3 text-xs font-semibold text-fb-pink hover:underline"
-            >
-              + Add Custom Size
-            </button>
+            <div className="mt-3 flex gap-2">
+              <input
+                value={customBand}
+                onChange={(e) => setCustomBand(e.target.value)}
+                placeholder="Custom e.g. 44"
+                className="h-10 flex-1 rounded-xl border border-fb-line px-3 text-sm outline-none focus:border-fb-pink"
+              />
+              <button
+                type="button"
+                onClick={() => addCustom(customBand, selectedBands, setSelectedBands, setCustomBand)}
+                className="h-10 rounded-xl border border-fb-pink px-3 text-xs font-semibold text-fb-pink"
+              >
+                + Add
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <FieldLabel>Letter sizes</FieldLabel>
+            <p className="mb-2 text-[11px] text-fb-mute">
+              Line 2 on website: A, B, C, D or S, M, L, XL. Add any custom letter too.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {[...new Set([...letterSizePresets, ...selectedLetters])].map((size) => {
+                const active = selectedLetters.includes(size);
+                return (
+                  <button
+                    key={size}
+                    type="button"
+                    onClick={() => toggleValue(selectedLetters, size, setSelectedLetters)}
+                    className={`min-w-12 rounded-xl border px-3 py-2 text-sm font-semibold ${
+                      active
+                        ? "border-fb-pink bg-fb-pink-wash text-fb-pink"
+                        : "border-fb-line bg-white text-fb-charcoal"
+                    }`}
+                  >
+                    {size}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-3 flex gap-2">
+              <input
+                value={customLetter}
+                onChange={(e) => setCustomLetter(e.target.value)}
+                placeholder="Custom e.g. DD or XXL"
+                className="h-10 flex-1 rounded-xl border border-fb-line px-3 text-sm outline-none focus:border-fb-pink"
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  addCustom(customLetter, selectedLetters, setSelectedLetters, setCustomLetter)
+                }
+                className="h-10 rounded-xl border border-fb-pink px-3 text-xs font-semibold text-fb-pink"
+              >
+                + Add
+              </button>
+            </div>
           </div>
 
           <div>
             <FieldLabel>Select Colors</FieldLabel>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-3">
+            <div className="grid grid-cols-3 gap-2">
               {colors.map((color) => {
                 const active = selectedColors.includes(color.name);
                 return (
@@ -360,65 +668,10 @@ export default function AddProductPage() {
                 );
               })}
             </div>
-            <button
-              type="button"
-              className="mt-3 text-xs font-semibold text-fb-pink hover:underline"
-            >
-              + Add New Color
-            </button>
-          </div>
-        </div>
-
-        <div className="mt-5 border-t border-fb-line pt-4">
-          <Toggle
-            checked={sameForAll}
-            onChange={setSameForAll}
-            label="Same price & stock for all variants"
-          />
-        </div>
-
-        <div className="mt-4 overflow-x-auto pb-1">
-          <div className="flex min-w-max gap-3">
-            {activeColors.map((color) => (
-              <div
-                key={color.name}
-                className="w-[180px] rounded-2xl border border-fb-line bg-fb-cream/40 p-3"
-              >
-                <div className="mb-3 flex items-center gap-2">
-                  <span
-                    className="h-4 w-4 rounded-full border border-black/10"
-                    style={{ backgroundColor: color.value }}
-                  />
-                  <p className="text-sm font-semibold text-fb-ink">{color.name}</p>
-                </div>
-                <label className="mb-2 block">
-                  <span className="mb-1 block text-[11px] text-fb-mute">Stock</span>
-                  <input
-                    defaultValue={sameForAll ? "50" : "20"}
-                    className="h-9 w-full rounded-lg border border-fb-line bg-white px-2 text-sm outline-none focus:border-fb-pink"
-                  />
-                </label>
-                <label className="mb-2 block">
-                  <span className="mb-1 block text-[11px] text-fb-mute">Price</span>
-                  <input
-                    defaultValue={salePrice || regularPrice}
-                    className="h-9 w-full rounded-lg border border-fb-line bg-white px-2 text-sm outline-none focus:border-fb-pink"
-                  />
-                </label>
-                <label className="block">
-                  <span className="mb-1 block text-[11px] text-fb-mute">SKU</span>
-                  <input
-                    defaultValue={`${sku}-${color.name.slice(0, 2).toUpperCase()}`}
-                    className="h-9 w-full rounded-lg border border-fb-line bg-white px-2 text-sm outline-none focus:border-fb-pink"
-                  />
-                </label>
-              </div>
-            ))}
           </div>
         </div>
       </section>
 
-      {/* Pricing / Extra / Preview */}
       <section className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
         <article className="admin-card p-4 sm:p-5">
           <h2 className="text-sm font-semibold text-fb-ink sm:text-base">
@@ -435,12 +688,7 @@ export default function AddProductPage() {
               />
             </div>
             <div>
-              <div className="mb-1.5 flex items-center justify-between">
-                <FieldLabel>Sale Price (PKR)</FieldLabel>
-                <button type="button" className="text-[11px] font-semibold text-fb-pink">
-                  Schedule
-                </button>
-              </div>
+              <FieldLabel>Sale Price (PKR)</FieldLabel>
               <input
                 value={salePrice}
                 onChange={(e) => setSalePrice(e.target.value)}
@@ -452,6 +700,14 @@ export default function AddProductPage() {
               <input
                 value={costPrice}
                 onChange={(e) => setCostPrice(e.target.value)}
+                className="h-11 w-full rounded-xl border border-fb-line px-3 text-sm outline-none focus:border-fb-pink"
+              />
+            </div>
+            <div>
+              <FieldLabel>Stock Quantity</FieldLabel>
+              <input
+                value={stock}
+                onChange={(e) => setStock(e.target.value)}
                 className="h-11 w-full rounded-xl border border-fb-line px-3 text-sm outline-none focus:border-fb-pink"
               />
             </div>
@@ -480,6 +736,12 @@ export default function AddProductPage() {
               onChange={setAllowBackorders}
               label="Allow Backorders"
             />
+            <Toggle checked={isNew} onChange={setIsNew} label="Mark as New" />
+            <Toggle
+              checked={isBestSeller}
+              onChange={setIsBestSeller}
+              label="Best Seller"
+            />
           </div>
         </article>
 
@@ -491,15 +753,11 @@ export default function AddProductPage() {
           <div className="mt-4 space-y-3">
             <div>
               <FieldLabel>Brand</FieldLabel>
-              <select
+              <input
                 value={brand}
                 onChange={(e) => setBrand(e.target.value)}
-                className="h-11 w-full rounded-xl border border-fb-line bg-white px-3 text-sm outline-none"
-              >
-                <option>FemaleBazaar</option>
-                <option>SoftLuxe</option>
-                <option>DailyComfort</option>
-              </select>
+                className="h-11 w-full rounded-xl border border-fb-line px-3 text-sm outline-none focus:border-fb-pink"
+              />
             </div>
             <div>
               <FieldLabel>Material</FieldLabel>
@@ -551,18 +809,22 @@ export default function AddProductPage() {
 
           <div className="mt-4 overflow-hidden rounded-2xl border border-fb-line bg-white">
             <div className="relative aspect-[4/5] bg-fb-pink-mist">
-              <span className="absolute top-3 left-3 rounded-md bg-fb-pink px-2 py-1 text-[10px] font-bold tracking-wide text-white uppercase">
-                New
-              </span>
-              <div className="absolute inset-0 flex items-center justify-center text-sm font-semibold text-fb-mute">
-                {name || "Product image"}
-              </div>
+              {imagePreviews[0] ? (
+                <img
+                  src={imagePreviews[0]}
+                  alt={name}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="absolute inset-0 flex items-center justify-center text-sm font-semibold text-fb-mute">
+                  {name || "Product image"}
+                </div>
+              )}
             </div>
             <div className="p-4">
               <p className="text-base font-semibold text-fb-ink">
                 {name || "Product name"}
               </p>
-              <p className="mt-1 text-xs text-fb-orange">★★★★★ <span className="text-fb-mute">(0)</span></p>
               <p className="mt-2 text-lg font-bold text-fb-ink">
                 Rs. {Number(salePrice || regularPrice || 0).toLocaleString("en-PK")}
                 {salePrice && regularPrice ? (
@@ -571,44 +833,183 @@ export default function AddProductPage() {
                   </span>
                 ) : null}
               </p>
-
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {activeColors.map((color) => (
-                  <span
-                    key={color.name}
-                    className="h-5 w-5 rounded-full border border-fb-line"
-                    style={{ backgroundColor: color.value }}
-                    title={color.name}
-                  />
-                ))}
-              </div>
-
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {selectedSizes.map((size) => (
-                  <span
-                    key={size}
-                    className="rounded-md border border-fb-line px-2 py-1 text-[11px] font-semibold text-fb-charcoal"
-                  >
-                    {size}
-                  </span>
-                ))}
-              </div>
-
               <p className="mt-3 text-xs font-semibold text-fb-green">
                 Availability: {stockStatus}
               </p>
-              <button
-                type="button"
-                className="mt-3 text-xs font-semibold text-fb-pink hover:underline"
-              >
-                View Full Product →
-              </button>
             </div>
           </div>
         </article>
       </section>
 
-      {/* SEO */}
+      <section className="admin-card mt-4 p-4 sm:p-5">
+        <h2 className="text-sm font-semibold text-fb-ink sm:text-base">
+          Reviews & viewing
+        </h2>
+        <p className="mt-1 text-xs text-fb-mute">
+          Fake numbers yahan set karo. Website pe real reviews aur live viewers inke sath add ho jayenge.
+        </p>
+
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <FieldLabel>Rating (1-5)</FieldLabel>
+            <input
+              value={rating}
+              onChange={(e) => setRating(e.target.value)}
+              className="h-11 w-full rounded-xl border border-fb-line px-3 text-sm outline-none focus:border-fb-pink"
+            />
+          </div>
+          <div>
+            <FieldLabel>Review count</FieldLabel>
+            <input
+              value={reviewCount}
+              onChange={(e) => setReviewCount(e.target.value)}
+              className="h-11 w-full rounded-xl border border-fb-line px-3 text-sm outline-none focus:border-fb-pink"
+            />
+          </div>
+          <div>
+            <FieldLabel>Sold count</FieldLabel>
+            <input
+              value={soldCount}
+              onChange={(e) => setSoldCount(e.target.value)}
+              className="h-11 w-full rounded-xl border border-fb-line px-3 text-sm outline-none focus:border-fb-pink"
+            />
+          </div>
+          <div>
+            <FieldLabel>People viewing now</FieldLabel>
+            <input
+              value={viewingCount}
+              onChange={(e) => setViewingCount(e.target.value)}
+              className="h-11 w-full rounded-xl border border-fb-line px-3 text-sm outline-none focus:border-fb-pink"
+            />
+          </div>
+        </div>
+
+        <div className="mt-5">
+          <FieldLabel>Fake reviews</FieldLabel>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1.4fr_auto]">
+            <input
+              value={newReviewName}
+              onChange={(e) => setNewReviewName(e.target.value)}
+              placeholder="Name"
+              className="h-11 rounded-xl border border-fb-line px-3 text-sm outline-none focus:border-fb-pink"
+            />
+            <input
+              value={newReviewComment}
+              onChange={(e) => setNewReviewComment(e.target.value)}
+              placeholder="Review text"
+              className="h-11 rounded-xl border border-fb-line px-3 text-sm outline-none focus:border-fb-pink"
+            />
+            <button
+              type="button"
+              disabled={addingReview}
+              onClick={async () => {
+                if (!newReviewComment.trim() && !newReviewFiles.length) return;
+                try {
+                  setAddingReview(true);
+                  const images: string[] = [];
+                  for (const file of newReviewFiles) {
+                    images.push(await uploadImage(file, "reviews"));
+                  }
+                  setFakeReviews((list) => [
+                    ...list,
+                    {
+                      name: newReviewName.trim() || "Customer",
+                      rating: Number(newReviewRating || 5),
+                      comment: newReviewComment.trim(),
+                      images,
+                    },
+                  ]);
+                  setNewReviewName("");
+                  setNewReviewComment("");
+                  setNewReviewRating("5");
+                  setNewReviewFiles([]);
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : "Could not add review image");
+                } finally {
+                  setAddingReview(false);
+                }
+              }}
+              className="h-11 rounded-xl bg-fb-pink px-4 text-xs font-bold text-white uppercase disabled:opacity-60"
+            >
+              {addingReview ? "Adding..." : "Add"}
+            </button>
+          </div>
+          <div className="mt-2 flex items-center gap-1">
+            {[1, 2, 3, 4, 5].map((star) => (
+              <button
+                key={star}
+                type="button"
+                aria-label={`${star} star`}
+                onClick={() => setNewReviewRating(String(star))}
+                className={`text-xl leading-none ${
+                  star <= Number(newReviewRating) ? "text-fb-pink" : "text-[#d1d5db]"
+                }`}
+              >
+                ★
+              </button>
+            ))}
+          </div>
+          <label className="mt-2 inline-flex h-10 cursor-pointer items-center rounded-xl border border-dashed border-fb-pink/40 px-3 text-xs font-semibold text-fb-pink">
+            + Add pictures
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              multiple
+              className="hidden"
+              onChange={(e) => {
+                const files = Array.from(e.target.files || []).slice(0, 4);
+                setNewReviewFiles(files);
+                e.currentTarget.value = "";
+              }}
+            />
+          </label>
+          {newReviewFiles.length ? (
+            <p className="mt-1 text-[11px] text-fb-mute">
+              {newReviewFiles.length} picture selected
+            </p>
+          ) : null}
+
+          {fakeReviews.length ? (
+            <div className="mt-3 space-y-2">
+              {fakeReviews.map((review, index) => (
+                <div
+                  key={`${review.name}-${index}`}
+                  className="flex items-start justify-between gap-3 rounded-xl border border-fb-line bg-fb-cream/40 px-3 py-2"
+                >
+                  <div>
+                    <p className="text-xs font-semibold text-fb-ink">
+                      {review.name} · {"★".repeat(review.rating)}
+                    </p>
+                    <p className="text-sm text-fb-charcoal">{review.comment}</p>
+                    {review.images?.length ? (
+                      <div className="mt-2 flex gap-2">
+                        {review.images.map((src) => (
+                          <img
+                            key={src}
+                            src={src}
+                            alt=""
+                            className="h-12 w-12 rounded-lg object-cover"
+                          />
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFakeReviews((list) => list.filter((_, i) => i !== index))
+                    }
+                    className="text-xs font-semibold text-rose-600"
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </section>
+
       <section className="admin-card mt-4 p-4 sm:p-5">
         <h2 className="text-sm font-semibold text-fb-ink sm:text-base">
           SEO — Search Engine Optimization
@@ -616,10 +1017,7 @@ export default function AddProductPage() {
 
         <div className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
           <div>
-            <div className="mb-1.5 flex items-center justify-between">
-              <FieldLabel>Meta Title</FieldLabel>
-              <span className="text-[11px] text-fb-mute">{metaTitle.length}/60</span>
-            </div>
+            <FieldLabel>Meta Title</FieldLabel>
             <input
               value={metaTitle}
               maxLength={60}
@@ -631,7 +1029,10 @@ export default function AddProductPage() {
             <FieldLabel>URL Slug</FieldLabel>
             <input
               value={slug}
-              onChange={(e) => setSlug(slugify(e.target.value))}
+              onChange={(e) => {
+                setSlugLocked(true);
+                setSlug(slugify(e.target.value));
+              }}
               className="h-11 w-full rounded-xl border border-fb-line px-3 text-sm outline-none focus:border-fb-pink"
             />
             <p className="mt-1 text-xs text-fb-mute">
@@ -639,10 +1040,7 @@ export default function AddProductPage() {
             </p>
           </div>
           <div className="lg:col-span-2">
-            <div className="mb-1.5 flex items-center justify-between">
-              <FieldLabel>Meta Description</FieldLabel>
-              <span className="text-[11px] text-fb-mute">{metaDesc.length}/160</span>
-            </div>
+            <FieldLabel>Meta Description</FieldLabel>
             <textarea
               value={metaDesc}
               maxLength={160}
@@ -664,7 +1062,6 @@ export default function AddProductPage() {
         </div>
       </section>
 
-      {/* Footer actions */}
       <div className="sticky bottom-3 mt-4 flex flex-col gap-2 rounded-2xl border border-fb-line bg-white/95 p-3 shadow-lg backdrop-blur sm:flex-row sm:items-center sm:justify-between">
         <Link
           href="/products"
@@ -675,15 +1072,19 @@ export default function AddProductPage() {
         <div className="flex flex-col gap-2 sm:flex-row">
           <button
             type="button"
-            className="inline-flex h-10 items-center justify-center rounded-xl border border-fb-line px-4 text-xs font-semibold text-fb-charcoal"
+            disabled={saving}
+            onClick={() => save("Inactive")}
+            className="inline-flex h-10 items-center justify-center rounded-xl border border-fb-line px-4 text-xs font-semibold text-fb-charcoal disabled:opacity-60"
           >
             Save as Draft
           </button>
           <button
             type="button"
-            className="inline-flex h-10 items-center justify-center rounded-xl bg-fb-pink px-5 text-xs font-bold tracking-wide text-white uppercase transition hover:bg-fb-pink-deep"
+            disabled={saving}
+            onClick={() => save("Active")}
+            className="inline-flex h-10 items-center justify-center rounded-xl bg-fb-pink px-5 text-xs font-bold tracking-wide text-white uppercase transition hover:bg-fb-pink-deep disabled:opacity-60"
           >
-            Publish Product
+            {saving ? "Saving..." : editing ? "Update Product" : "Publish Product"}
           </button>
         </div>
       </div>

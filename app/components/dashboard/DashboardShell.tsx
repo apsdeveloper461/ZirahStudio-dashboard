@@ -3,12 +3,20 @@
 import { useEffect, useState } from "react";
 import Header from "./Header";
 import Sidebar from "./Sidebar";
+import { NotificationsProvider } from "./NotificationsProvider";
+
+type DashboardShellProps = {
+  children: React.ReactNode;
+  user: {
+    name: string;
+    email: string;
+  };
+};
 
 export default function DashboardShell({
   children,
-}: {
-  children: React.ReactNode;
-}) {
+  user,
+}: DashboardShellProps) {
   const [open, setOpen] = useState(false);
   const [desktopOpen, setDesktopOpen] = useState(true);
 
@@ -31,14 +39,16 @@ export default function DashboardShell({
   }
 
   return (
-    <div className="flex min-h-full bg-fb-cream">
-      <div className={`${desktopOpen ? "lg:block" : "lg:hidden"}`}>
-        <Sidebar open={open} onClose={() => setOpen(false)} />
+    <NotificationsProvider>
+      <div className="flex min-h-full bg-fb-cream">
+        <div className={`${desktopOpen ? "lg:block" : "lg:hidden"}`}>
+          <Sidebar open={open} onClose={() => setOpen(false)} />
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <Header onMenuClick={toggleMenu} user={user} />
+          <div className="flex-1">{children}</div>
+        </div>
       </div>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <Header onMenuClick={toggleMenu} />
-        <div className="flex-1">{children}</div>
-      </div>
-    </div>
+    </NotificationsProvider>
   );
 }
