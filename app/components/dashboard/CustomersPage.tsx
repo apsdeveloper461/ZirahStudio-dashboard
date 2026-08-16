@@ -10,6 +10,7 @@ import {
   type CustomerStatus,
 } from "@/app/data/customers";
 import { fetchCustomers, type ShopCustomer } from "@/app/lib/api";
+import { buildXlsx, downloadBlob } from "@/app/lib/xlsx";
 
 type Tab = "Overview" | "Orders" | "Coupons" | "Reviews" | "Addresses" | "Activity";
 
@@ -331,6 +332,51 @@ export default function CustomersPage() {
     showToast(status === "Blocked" ? "Customer blocked" : "Customer unblocked");
   }
 
+  function exportCustomers() {
+    if (!filtered.length) {
+      showToast("No customers to export");
+      return;
+    }
+    const headers = [
+      "Name",
+      "Email",
+      "Phone",
+      "Type",
+      "Joined",
+      "City",
+      "Address",
+      "Orders",
+      "Spent (PKR)",
+      "Reviews",
+      "Note",
+    ];
+    const rows = filtered.map((customer) => {
+      const stats = customerStats(customer);
+      return [
+        customer.name,
+        customer.email,
+        customer.phone,
+        statusLabel(customer.status),
+        customer.joined,
+        customer.city,
+        customer.address,
+        String(stats.totalOrders),
+        String(stats.spent),
+        String(stats.reviews),
+        customer.note || "",
+      ];
+    });
+    const blob = buildXlsx([
+      {
+        name: "Customers",
+        widths: [22, 28, 16, 12, 14, 16, 32, 10, 14, 10, 24],
+        rows: [headers, ...rows],
+      },
+    ]);
+    downloadBlob(blob, "femalebazaar-customers.xlsx");
+    showToast(`${filtered.length} customer${filtered.length === 1 ? "" : "s"} exported`);
+  }
+
   const visibleOrders = selected
     ? selected.orders.filter((order) => {
         if (orderFilter === "All") return true;
@@ -357,7 +403,7 @@ export default function CustomersPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className="admin-btn">
+          <button type="button" className="admin-btn" onClick={exportCustomers}>
             Export
           </button>
         </div>

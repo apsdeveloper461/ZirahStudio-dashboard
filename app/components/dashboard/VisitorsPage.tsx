@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import LineChart from "./LineChart";
 import { fetchAdminVisitors, type AdminVisitors } from "@/app/lib/api";
+import { buildXlsx, downloadBlob } from "@/app/lib/xlsx";
 
 function Donut({
   slices,
@@ -79,13 +80,93 @@ export default function VisitorsPage() {
   }, []);
 
   function exportReport() {
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "femalebazaar-visitors.json";
-    link.click();
-    URL.revokeObjectURL(url);
+    const blob = buildXlsx([
+      {
+        name: "Summary",
+        widths: [28, 18, 14],
+        rows: [
+          ["Range", data.range],
+          ["Live visitors", String(data.live.count)],
+          [],
+          ["KPI", "Value", "Change"],
+          ...data.kpis.map((kpi) => [kpi.title, kpi.value, kpi.change]),
+        ],
+      },
+      {
+        name: "By day",
+        rows: [
+          ["Day", "Visitors"],
+          ...data.series.map((item) => [item.label, String(item.value)]),
+        ],
+      },
+      {
+        name: "Daily stats",
+        rows: [
+          [
+            "Date",
+            "Visitors",
+            "Unique",
+            "Sessions",
+            "Page views",
+            "Duration",
+            "Bounce",
+            "New",
+            "Returning",
+          ],
+          ...data.days.map((day) => [
+            day.date,
+            String(day.visitors),
+            String(day.unique),
+            String(day.sessions),
+            String(day.pageViews),
+            day.duration,
+            day.bounce,
+            String(day.newVisitors),
+            String(day.returning),
+          ]),
+        ],
+      },
+      {
+        name: "Sources",
+        rows: [
+          ["Source", "Percent"],
+          ...data.sources.map((item) => [item.name, `${item.percent}%`]),
+        ],
+      },
+      {
+        name: "Devices",
+        rows: [
+          ["Device", "Percent"],
+          ...data.devices.map((item) => [item.name, `${item.percent}%`]),
+        ],
+      },
+      {
+        name: "Countries",
+        rows: [
+          ["Country", "Visitors", "Percent"],
+          ...data.countries.map((item) => [
+            item.name,
+            String(item.visitors),
+            `${item.percent}%`,
+          ]),
+        ],
+      },
+      {
+        name: "New vs returning",
+        rows: [
+          ["Type", "Percent"],
+          ...data.newVsReturning.map((item) => [item.name, `${item.percent}%`]),
+        ],
+      },
+      {
+        name: "Top pages",
+        rows: [
+          ["Page", "Views"],
+          ...data.topPages.map((item) => [item.path, String(item.views)]),
+        ],
+      },
+    ]);
+    downloadBlob(blob, "femalebazaar-visitors.xlsx");
     setToast("Visitor report exported");
     window.setTimeout(() => setToast(""), 2200);
   }

@@ -12,6 +12,7 @@ import {
   type Product,
 } from "@/app/lib/api";
 import ProductActions from "./ProductActions";
+import ProductImportPanel from "./ProductImportPanel";
 
 const stockStyles: Record<string, string> = {
   "In Stock": "text-fb-ink",
@@ -143,11 +144,20 @@ export default function ProductsPage() {
             <span className="mx-1.5">›</span>
             <span className="text-fb-ink">Products</span>
           </p>
+          <p className="mt-2 max-w-xl text-[13px] text-fb-mute">
+            Download the Excel template, fill one product per row, then Import.
+            Products save as drafts. Add photos later from Edit Product.
+          </p>
         </div>
 
-        <Link href="/products/new" className="admin-btn admin-btn-muted uppercase tracking-wide">
-          Add New Product
-        </Link>
+        <div className="flex flex-col items-stretch gap-2 sm:items-end">
+          <div className="flex flex-wrap justify-end gap-2">
+            <Link href="/products/new" className="admin-btn admin-btn-muted uppercase tracking-wide">
+              Add New Product
+            </Link>
+            <ProductImportPanel onImported={load} />
+          </div>
+        </div>
       </div>
 
       {error ? (

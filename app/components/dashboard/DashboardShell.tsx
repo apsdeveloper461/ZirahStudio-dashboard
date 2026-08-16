@@ -40,11 +40,15 @@ export default function DashboardShell({
 
   return (
     <NotificationsProvider>
-      <div className="flex min-h-full bg-fb-cream">
+      <div className="min-h-full bg-fb-cream">
         <div className={`${desktopOpen ? "lg:block" : "lg:hidden"}`}>
           <Sidebar open={open} onClose={() => setOpen(false)} />
         </div>
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div
+          className={`flex min-h-full min-w-0 flex-col ${
+            desktopOpen ? "lg:pl-[250px]" : ""
+          }`}
+        >
           <Header onMenuClick={toggleMenu} user={user} />
           <div className="flex-1">{children}</div>
         </div>

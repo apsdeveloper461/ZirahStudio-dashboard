@@ -23,6 +23,7 @@ import {
   type Product,
   type ShopCustomer,
 } from "@/app/lib/api";
+import { buildXlsx, downloadBlob } from "@/app/lib/xlsx";
 
 const statusBadge: Record<CouponStatus, string> = {
   Active: "bg-emerald-50 text-emerald-700",
@@ -274,6 +275,56 @@ export default function CouponsPage({ openNew = false }: { openNew?: boolean }) 
     showToast(`Copied ${code}`);
   }
 
+  function exportCoupons() {
+    if (!filtered.length) {
+      showToast("No coupons to export");
+      return;
+    }
+    const headers = [
+      "Code",
+      "Name",
+      "Description",
+      "Type",
+      "Discount",
+      "Status",
+      "Applies To",
+      "Eligibility",
+      "Min Order",
+      "Max Discount",
+      "Usage Limit",
+      "Used",
+      "Per Customer",
+      "Start Date",
+      "End Date",
+    ];
+    const rows = filtered.map((coupon) => [
+      coupon.code,
+      coupon.name,
+      coupon.description,
+      coupon.type,
+      discountLabel(coupon),
+      coupon.status,
+      coupon.appliesTo,
+      coupon.eligibility,
+      coupon.minOrder == null ? "" : String(coupon.minOrder),
+      coupon.maxDiscount == null ? "" : String(coupon.maxDiscount),
+      coupon.usageLimit == null ? "Unlimited" : String(coupon.usageLimit),
+      String(coupon.used),
+      coupon.perCustomer == null ? "Unlimited" : String(coupon.perCustomer),
+      coupon.startDate,
+      coupon.endDate,
+    ]);
+    const blob = buildXlsx([
+      {
+        name: "Coupons",
+        widths: [14, 24, 28, 16, 16, 12, 18, 20, 12, 14, 14, 10, 14, 14, 14],
+        rows: [headers, ...rows],
+      },
+    ]);
+    downloadBlob(blob, "femalebazaar-coupons.xlsx");
+    showToast(`${filtered.length} coupon${filtered.length === 1 ? "" : "s"} exported`);
+  }
+
   const readOnly = drawer === "view";
 
   return (
@@ -295,7 +346,7 @@ export default function CouponsPage({ openNew = false }: { openNew?: boolean }) 
           <Link href="/coupons/usage" className="admin-btn">
             Usage report
           </Link>
-          <button type="button" className="admin-btn">
+          <button type="button" className="admin-btn" onClick={exportCoupons}>
             Export
           </button>
           <button type="button" className="admin-btn admin-btn-primary" onClick={openCreate}>

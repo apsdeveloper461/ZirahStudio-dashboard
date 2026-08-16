@@ -8,6 +8,7 @@ import {
   fetchAdminReviews,
   updateAdminReview,
 } from "@/app/lib/api";
+import { buildXlsx, downloadBlob } from "@/app/lib/xlsx";
 
 type StatusTab = "All" | ReviewStatus;
 
@@ -180,6 +181,52 @@ export default function ReviewsPage({
     }
   }
 
+  function exportReviews() {
+    if (!filtered.length) {
+      showToast("No reviews to export");
+      return;
+    }
+    const headers = [
+      "Date",
+      "Time",
+      "Customer",
+      "Email",
+      "Phone",
+      "Product",
+      "SKU",
+      "Rating",
+      "Title",
+      "Comment",
+      "Status",
+      "Verified",
+      "Admin Note",
+    ];
+    const rows = filtered.map((review) => [
+      review.date,
+      review.time,
+      review.customer,
+      review.email,
+      review.phone,
+      review.product,
+      review.sku,
+      String(review.rating),
+      review.title,
+      review.comment,
+      review.status,
+      review.verified ? "Yes" : "No",
+      review.adminNote || "",
+    ]);
+    const blob = buildXlsx([
+      {
+        name: "Reviews",
+        widths: [14, 10, 20, 26, 16, 24, 14, 10, 22, 40, 14, 10, 24],
+        rows: [headers, ...rows],
+      },
+    ]);
+    downloadBlob(blob, "femalebazaar-reviews.xlsx");
+    showToast(`${filtered.length} review${filtered.length === 1 ? "" : "s"} exported`);
+  }
+
   return (
     <main className="relative bg-white px-4 py-5 sm:px-6 sm:py-6 lg:px-7 lg:py-7">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -195,7 +242,7 @@ export default function ReviewsPage({
             <span className="text-fb-ink">{tab === "All" ? "All Reviews" : `${tab} Reviews`}</span>
           </p>
         </div>
-        <button type="button" className="admin-btn">
+        <button type="button" className="admin-btn" onClick={exportReviews}>
           Export
         </button>
       </div>

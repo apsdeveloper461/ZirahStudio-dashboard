@@ -5,7 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { navItems } from "@/app/data/dashboard";
-import { IconChevronDown, IconHeadset, NavIcon } from "./icons";
+import { logout } from "@/app/login/actions";
+import { IconChevronDown, NavIcon } from "./icons";
 import { badgeLabel, useNotifications } from "./NotificationsProvider";
 
 type SidebarProps = {
@@ -85,7 +86,7 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
       />
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-[250px] flex-col border-r border-[#f3d7e1] bg-fb-sidebar transition-transform duration-300 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-[250px] flex-col border-r border-[#f3d7e1] bg-fb-sidebar transition-transform duration-300 lg:translate-x-0 ${
           open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -186,6 +187,17 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
                         </ul>
                       ) : null}
                     </>
+                  ) : item.label === "Logout" ? (
+                    <form action={logout}>
+                      <button
+                        type="submit"
+                        onClick={onClose}
+                        className="relative flex w-full items-center gap-2.5 rounded-r-lg px-3 py-2.5 text-[13px] font-medium text-[#4b5563] transition hover:bg-white/70 hover:text-fb-pink"
+                      >
+                        <NavIcon name={item.icon} />
+                        <span className="flex-1 text-left">{item.label}</span>
+                      </button>
+                    </form>
                   ) : (
                     <Link
                       href={item.href}
@@ -213,22 +225,6 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
             })}
           </ul>
         </nav>
-
-        <div className="p-3.5 pt-1">
-          <div className="rounded-2xl bg-[#fce4ec] px-3.5 py-4 text-center">
-            <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-white text-fb-pink">
-              <IconHeadset />
-            </div>
-            <p className="mt-2.5 text-sm font-semibold text-fb-ink">Need Help?</p>
-            <p className="mt-0.5 text-[11px] text-fb-mute">Contact support team</p>
-            <a
-              href="mailto:support@femalebazaar.com"
-              className="mt-3 inline-flex h-9 w-full items-center justify-center rounded-full border border-[#111827] bg-white text-[11px] font-semibold text-fb-ink transition hover:bg-fb-ink hover:text-white"
-            >
-              Contact Support
-            </a>
-          </div>
-        </div>
       </aside>
     </>
   );

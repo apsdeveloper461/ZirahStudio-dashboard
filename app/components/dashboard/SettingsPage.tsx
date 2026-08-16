@@ -94,7 +94,7 @@ export default function SettingsPage() {
 
   const [siteName, setSiteName] = useState("FemaleBazaar");
   const [tagline, setTagline] = useState("Innerwear for every you");
-  const [email, setEmail] = useState("support@femalebazaar.com");
+  const [email, setEmail] = useState("femalebazaar06@gmail.com");
   const [phone, setPhone] = useState("0300-0000000");
   const [currency, setCurrency] = useState("PKR");
   const [timezone, setTimezone] = useState("Asia/Karachi");

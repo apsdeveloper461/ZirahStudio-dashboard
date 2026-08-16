@@ -17,6 +17,7 @@ import {
   fetchAdminSales,
   updateCoupon,
 } from "@/app/lib/api";
+import { buildXlsx, downloadBlob } from "@/app/lib/xlsx";
 
 const statusBadge: Record<SaleStatus, string> = {
   Active: "bg-emerald-50 text-emerald-700",
@@ -191,6 +192,58 @@ export default function SalesPage({ openNew = false }: { openNew?: boolean }) {
     }
   }
 
+  function exportSales() {
+    if (!filtered.length) {
+      showToast("No sales to export");
+      return;
+    }
+    const headers = [
+      "Name",
+      "Code",
+      "Description",
+      "Type",
+      "Discount",
+      "Applies To",
+      "Status",
+      "Start Date",
+      "End Date",
+      "Min Order",
+      "Used",
+      "Usage Limit",
+      "Orders",
+      "Revenue (PKR)",
+      "Discount Given (PKR)",
+      "Source",
+    ];
+    const rows = filtered.map((sale) => [
+      sale.name,
+      sale.code || "",
+      sale.description,
+      sale.type,
+      sale.valueLabel,
+      sale.appliesTo,
+      sale.status,
+      sale.startDate,
+      sale.noExpiry ? "No expiry" : sale.endDate,
+      sale.minOrder == null ? "" : String(sale.minOrder),
+      String(sale.used),
+      sale.usageLimit == null ? "Unlimited" : String(sale.usageLimit),
+      String(sale.orders),
+      String(sale.revenue),
+      String(sale.discountGiven),
+      sale.source || "",
+    ]);
+    const blob = buildXlsx([
+      {
+        name: "Sales",
+        widths: [24, 14, 28, 14, 18, 16, 12, 14, 14, 12, 10, 14, 10, 16, 20, 12],
+        rows: [headers, ...rows],
+      },
+    ]);
+    downloadBlob(blob, "femalebazaar-sales.xlsx");
+    showToast(`${filtered.length} sale${filtered.length === 1 ? "" : "s"} exported`);
+  }
+
   const appliesOptions = [...new Set(sales.map((sale) => sale.appliesTo).filter(Boolean))];
   const canEdit = (sale: Sale) => !sale.source || sale.source === "coupon";
   const readOnly = drawer === "view";
@@ -211,7 +264,7 @@ export default function SalesPage({ openNew = false }: { openNew?: boolean }) {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="admin-btn">
+          <button type="button" className="admin-btn" onClick={exportSales}>
             Export
           </button>
           <button type="button" className="admin-btn admin-btn-primary" onClick={openCreate}>

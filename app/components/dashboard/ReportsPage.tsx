@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import LineChart from "./LineChart";
 import { fetchAdminReports, type AdminReports } from "@/app/lib/api";
+import { buildXlsx, downloadBlob, type SheetRows } from "@/app/lib/xlsx";
 
 export type ReportSection =
   | "sales"
@@ -113,13 +114,140 @@ export default function ReportsPage({
   }, []);
 
   function exportReport() {
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `femalebazaar-${section}-report.json`;
-    link.click();
-    URL.revokeObjectURL(url);
+    const sheets: { name: string; rows: SheetRows; widths?: number[] }[] = [
+      {
+        name: "Summary",
+        widths: [28, 22, 16],
+        rows: [
+          ["Report", titles[section]],
+          ["Range", data.range],
+          [],
+          ["KPI", "Value", "Change"],
+          ...data.kpis.map((kpi) => [kpi.title, kpi.value, kpi.change]),
+          [],
+          ["Label", "Value"],
+          ...data.summary.map((item) => [item.label, item.value]),
+        ],
+      },
+    ];
+
+    if (section === "sales") {
+      sheets.push(
+        {
+          name: "Sales by day",
+          rows: [
+            ["Day", "Sales (PKR)"],
+            ...data.salesSeries.map((item) => [item.label, String(item.value)]),
+          ],
+        },
+        {
+          name: "By category",
+          rows: [
+            ["Category", "Sales (PKR)", "Percent"],
+            ...data.salesByCategory.map((item) => [
+              item.name,
+              String(item.value),
+              `${item.percent}%`,
+            ]),
+          ],
+        },
+        {
+          name: "By payment",
+          rows: [
+            ["Payment", "Sales (PKR)", "Percent"],
+            ...data.salesByPayment.map((item) => [
+              item.name,
+              String(item.value),
+              `${item.percent}%`,
+            ]),
+          ],
+        },
+      );
+    }
+
+    if (section === "orders") {
+      sheets.push(
+        {
+          name: "Orders by day",
+          rows: [
+            ["Day", "Orders"],
+            ...data.ordersSeries.map((item) => [item.label, String(item.value)]),
+          ],
+        },
+        {
+          name: "Order status",
+          rows: [
+            ["Status", "Count", "Percent"],
+            ...data.orderStatus.map((item) => [
+              item.name,
+              String(item.value),
+              `${item.percent}%`,
+            ]),
+          ],
+        },
+      );
+    }
+
+    if (section === "customers") {
+      sheets.push({
+        name: "Customers",
+        rows: [
+          ["Metric", "Value", "Change"],
+          ...data.customers.map((item) => [item.label, item.value, item.change]),
+        ],
+      });
+    }
+
+    if (section === "products") {
+      sheets.push({
+        name: "Top products",
+        rows: [
+          ["Product", "Orders", "Revenue (PKR)"],
+          ...data.topProducts.map((item) => [
+            item.name,
+            String(item.orders),
+            String(item.revenue),
+          ]),
+        ],
+      });
+    }
+
+    if (section === "coupons") {
+      sheets.push({
+        name: "Coupons",
+        rows: [
+          ["Metric", "Value"],
+          ...data.coupons.map((item) => [item.label, item.value]),
+        ],
+      });
+    }
+
+    if (section === "refunds") {
+      sheets.push(
+        {
+          name: "Refunds",
+          rows: [
+            ["Metric", "Value"],
+            ...data.refunds.map((item) => [item.label, item.value]),
+          ],
+        },
+        {
+          name: "Refund orders",
+          rows: [
+            ["Order", "Status", "Date", "Amount (PKR)"],
+            ...data.refundOrders.map((item) => [
+              item.id,
+              item.status,
+              item.date,
+              String(item.total),
+            ]),
+          ],
+        },
+      );
+    }
+
+    const blob = buildXlsx(sheets);
+    downloadBlob(blob, `femalebazaar-${section}-report.xlsx`);
     setToast("Report exported");
     window.setTimeout(() => setToast(""), 2200);
   }

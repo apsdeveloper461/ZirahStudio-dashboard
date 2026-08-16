@@ -22,6 +22,7 @@ import {
   verifyAdminOrder,
   type AdminOrder,
 } from "@/app/lib/api";
+import { buildXlsx, downloadBlob } from "@/app/lib/xlsx";
 
 const statusBadge: Record<OrderStatus, string> = {
   New: "bg-[#fce4ec] text-[#e91e63]",
@@ -55,9 +56,15 @@ function escapeHtml(value: string) {
 }
 
 function printDocument(title: string, body: string) {
-  const frame = window.open("", "_blank", "width=720,height=900");
-  if (!frame) return;
-  frame.document.write(`<!doctype html>
+  const iframe = document.createElement("iframe");
+  iframe.setAttribute("title", title);
+  iframe.style.position = "fixed";
+  iframe.style.right = "0";
+  iframe.style.bottom = "0";
+  iframe.style.width = "0";
+  iframe.style.height = "0";
+  iframe.style.border = "0";
+  iframe.srcdoc = `<!doctype html>
 <html>
   <head>
     <title>${escapeHtml(title)}</title>
@@ -71,13 +78,17 @@ function printDocument(title: string, body: string) {
       .row { display: flex; justify-content: space-between; margin: 4px 0; }
       .total { font-weight: 700; font-size: 16px; }
       .brand { color: #e91e63; font-weight: 700; letter-spacing: 0.08em; font-size: 11px; }
+      @media print { body { margin: 12px; } }
     </style>
   </head>
   <body>${body}</body>
-</html>`);
-  frame.document.close();
-  frame.focus();
-  frame.print();
+</html>`;
+  document.body.appendChild(iframe);
+  iframe.onload = () => {
+    iframe.contentWindow?.focus();
+    iframe.contentWindow?.print();
+    window.setTimeout(() => iframe.remove(), 1500);
+  };
 }
 
 function invoiceHtml(order: Order) {
@@ -137,6 +148,41 @@ function slipHtml(order: Order) {
       <div class="row"><span>Courier</span><span>${escapeHtml(order.courier || "—")}</span></div>
       <div class="row"><span>Tracking</span><span>${escapeHtml(order.trackingNumber || "—")}</span></div>
       <div class="row"><span>Payment</span><span>${escapeHtml(order.payment)} · ${pkr(orderTotal(order))}</span></div>
+    </div>
+  `;
+}
+
+function ordersListHtml(orders: Order[]) {
+  const rows = orders
+    .map(
+      (order) => `<tr>
+        <td>${escapeHtml(order.id)}</td>
+        <td>${escapeHtml(order.date)} ${escapeHtml(order.time)}</td>
+        <td>${escapeHtml(order.customer)}<br><span class="muted">${escapeHtml(order.phone)}</span></td>
+        <td>${escapeHtml(order.city)}</td>
+        <td>${escapeHtml(order.status)}</td>
+        <td>${escapeHtml(order.payment)}</td>
+        <td>${itemsCount(order)}</td>
+        <td>${pkr(orderTotal(order))}</td>
+      </tr>`,
+    )
+    .join("");
+  const total = orders.reduce((sum, order) => sum + orderTotal(order), 0);
+  return `
+    <p class="brand">FEMALEBAZAAR</p>
+    <h1>Orders</h1>
+    <p class="muted">${orders.length} order${orders.length === 1 ? "" : "s"}</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Order</th><th>Date</th><th>Customer</th><th>City</th>
+          <th>Status</th><th>Payment</th><th>Items</th><th>Total</th>
+        </tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <div class="box">
+      <div class="row total"><span>Grand Total</span><span>${pkr(total)}</span></div>
     </div>
   `;
 }
@@ -386,6 +432,78 @@ export default function OrdersPage() {
     setToast(`Tracking saved for #${order.id}`);
   }
 
+  function exportOrders() {
+    if (!filtered.length) {
+      setToast("No orders to export");
+      return;
+    }
+    const headers = [
+      "Order ID",
+      "Date",
+      "Time",
+      "Customer",
+      "Phone",
+      "Email",
+      "City",
+      "Address",
+      "Status",
+      "Payment",
+      "Payment Status",
+      "Items",
+      "Subtotal",
+      "Shipping",
+      "Discount",
+      "Total",
+      "Courier",
+      "Tracking",
+      "Note",
+    ];
+    const rows = filtered.map((order) => [
+      order.id,
+      order.date,
+      order.time,
+      order.customer,
+      order.phone,
+      order.email,
+      order.city,
+      order.address,
+      order.status,
+      order.payment,
+      order.paymentStatus || "",
+      order.items
+        .map((item) => `${item.name} x${item.qty}`)
+        .join("; "),
+      String(orderSubtotal(order)),
+      String(order.shipping),
+      String(order.discount),
+      String(orderTotal(order)),
+      order.courier || "",
+      order.trackingNumber || "",
+      order.note || "",
+    ]);
+    const blob = buildXlsx([
+      {
+        name: "Orders",
+        widths: [16, 14, 10, 22, 16, 24, 14, 28, 14, 16, 16, 36, 12, 12, 12, 12, 16, 18, 24],
+        rows: [headers, ...rows],
+      },
+    ]);
+    downloadBlob(blob, "femalebazaar-orders.xlsx");
+    setToast(`${filtered.length} order${filtered.length === 1 ? "" : "s"} exported`);
+  }
+
+  function printOrders() {
+    if (selected) {
+      printDocument(`Invoice ${selected.id}`, invoiceHtml(selected));
+      return;
+    }
+    if (!filtered.length) {
+      setToast("No orders to print");
+      return;
+    }
+    printDocument("Orders", ordersListHtml(filtered));
+  }
+
   function startEdit(order: Order) {
     setSelectedId(order.id);
     setDraft({ ...order, items: order.items.map((item) => ({ ...item })) });
@@ -484,17 +602,10 @@ export default function OrdersPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className="admin-btn">
+          <button type="button" className="admin-btn" onClick={exportOrders}>
             Export
           </button>
-          <button
-            type="button"
-            className="admin-btn"
-            onClick={() => {
-              if (!selected) return;
-              printDocument(`Invoice ${selected.id}`, invoiceHtml(selected));
-            }}
-          >
+          <button type="button" className="admin-btn" onClick={printOrders}>
             Print
           </button>
         </div>
