@@ -41,6 +41,10 @@ function concat(parts: Uint8Array[]) {
   return out;
 }
 
+function asBlobPart(data: Uint8Array): BlobPart {
+  return data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer;
+}
+
 function xmlEscape(value: string) {
   return value
     .replace(/&/g, "&amp;")
@@ -230,7 +234,7 @@ export function buildXlsx(sheets: { name: string; rows: SheetRows; widths?: numb
     ...sheetFiles,
   ]);
 
-  return new Blob([zip], {
+  return new Blob([asBlobPart(zip)], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });
 }
@@ -256,7 +260,9 @@ function viewU32(view: DataView, offset: number) {
 }
 
 async function inflateRaw(data: Uint8Array) {
-  const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  const stream = new Blob([asBlobPart(data)]).stream().pipeThrough(
+    new DecompressionStream("deflate-raw"),
+  );
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 

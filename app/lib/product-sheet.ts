@@ -342,7 +342,7 @@ function dummyRows() {
 
 export function downloadProductTemplate() {
   const headers = PRODUCT_SHEET_COLUMNS.map((col) =>
-    col.required ? `${col.header} *` : col.header,
+    "required" in col && col.required ? `${col.header} *` : col.header,
   );
   const blob = buildXlsx([
     {
