@@ -207,6 +207,8 @@ function AddCategoryForm({ categoryId }: { categoryId?: string }) {
   const [bannerPreview, setBannerPreview] = useState("");
   const [existingImageUrl, setExistingImageUrl] = useState<string | null>(null);
   const [existingBannerUrl, setExistingBannerUrl] = useState<string | null>(null);
+  const [aiFilling, setAiFilling] = useState(false);
+  const [aiNote, setAiNote] = useState("");
 
   useEffect(() => {
     fetchCategories("parent")
@@ -309,6 +311,140 @@ function AddCategoryForm({ categoryId }: { categoryId?: string }) {
     }
   }
 
+  async function dataUrlToFile(dataUrl: string, filename: string) {
+    const res = await fetch(dataUrl);
+    const blob = await res.blob();
+    return new File([blob], filename, { type: blob.type || "image/png" });
+  }
+
+  async function requestAiImage(
+    kind: "icon" | "image" | "banner",
+    parentName = "",
+  ) {
+    const res = await fetch("/api/ai/category-image", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: name.trim(), kind, parentName }),
+    });
+    const body = (await res.json().catch(() => ({}))) as {
+      error?: string;
+      dataUrl?: string;
+    };
+    if (!res.ok || !body.dataUrl) {
+      throw new Error(body.error || `Could not generate ${kind}`);
+    }
+    return body.dataUrl;
+  }
+
+  async function generateAllWithAi() {
+    const categoryName = name.trim();
+    if (!categoryName) {
+      setError("Write the category name first");
+      return;
+    }
+
+    const parentName =
+      parent === "none"
+        ? ""
+        : parents.find((item) => item.id === parent)?.name || "";
+    const isSubcategory = isSub || Boolean(parentName);
+
+    if (isSubcategory && !parentName) {
+      setError("Pick a parent category first");
+      return;
+    }
+
+    try {
+      setAiFilling(true);
+      setError("");
+      setAiNote("Writing fields...");
+
+      const fillRes = await fetch("/api/ai/category-fill", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: categoryName,
+          parentName,
+          isSubcategory,
+        }),
+      });
+      const fill = (await fillRes.json().catch(() => ({}))) as {
+        error?: string;
+        slug?: string;
+        description?: string;
+        metaTitle?: string;
+        metaKeywords?: string;
+        metaDescription?: string;
+        canonical?: string;
+        focusKeyword?: string;
+        displayType?: "standard" | "featured";
+        showInMenu?: boolean;
+        showInHome?: boolean;
+        notes?: string;
+        thumbShape?: string;
+        perPage?: string;
+        sortBy?: string;
+      };
+      if (!fillRes.ok) {
+        throw new Error(fill.error || "Could not fill fields with AI");
+      }
+
+      if (fill.slug) setSlug(fill.slug);
+      if (fill.description) setDescription(fill.description);
+      if (fill.metaTitle) setMetaTitle(fill.metaTitle);
+      if (fill.metaKeywords) setMetaKeywords(fill.metaKeywords);
+      if (fill.metaDescription) setMetaDesc(fill.metaDescription);
+      if (fill.canonical) setCanonical(fill.canonical);
+      if (fill.focusKeyword) setFocusKeyword(fill.focusKeyword);
+      if (fill.displayType) setDisplayType(fill.displayType);
+      if (typeof fill.showInMenu === "boolean") setShowInMenu(fill.showInMenu);
+      if (typeof fill.showInHome === "boolean") setShowInHome(fill.showInHome);
+      if (fill.notes) setNotes(fill.notes);
+      if (fill.thumbShape) setThumbShape(fill.thumbShape);
+      if (fill.perPage) setPerPage(fill.perPage);
+      if (fill.sortBy) setSortBy(fill.sortBy);
+
+      setAiNote("Generating icon, image, and banner...");
+      const fileSlug = slugify(fill.slug || categoryName) || "category";
+      const results = await Promise.allSettled([
+        requestAiImage("icon", parentName),
+        requestAiImage("image", parentName),
+        requestAiImage("banner", parentName),
+      ]);
+
+      if (results[0].status === "fulfilled") {
+        setIconFile(await dataUrlToFile(results[0].value, `${fileSlug}-icon.png`));
+      }
+      if (results[1].status === "fulfilled") {
+        setExistingImageUrl(null);
+        setImageFile(await dataUrlToFile(results[1].value, `${fileSlug}-image.png`));
+      }
+      if (results[2].status === "fulfilled") {
+        setExistingBannerUrl(null);
+        setBannerFile(await dataUrlToFile(results[2].value, `${fileSlug}-banner.png`));
+      }
+
+      const failed = results.filter((item) => item.status === "rejected");
+      if (failed.length === 3) {
+        const first = failed[0] as PromiseRejectedResult;
+        throw new Error(
+          first.reason instanceof Error
+            ? first.reason.message
+            : "Could not generate images",
+        );
+      }
+      setAiNote(
+        failed.length
+          ? "Fields were filled. Some images failed. Try again."
+          : "AI filled the fields and images. Review them before saving.",
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not generate with AI");
+    } finally {
+      setAiFilling(false);
+    }
+  }
+
   return (
     <main className="bg-fb-cream px-4 py-5 sm:px-6 sm:py-6 lg:px-7 lg:py-7">
       {/* Header */}
@@ -387,6 +523,36 @@ function AddCategoryForm({ categoryId }: { categoryId?: string }) {
                 className="h-10 w-full rounded-lg border border-fb-line bg-white px-3 text-[13px] outline-none focus:border-fb-pink"
               />
             </div>
+
+            {name.trim() ? (
+              <div className="flex flex-col gap-2 rounded-xl border border-fb-pink/30 bg-fb-pink-mist/60 px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-[13px] font-semibold text-fb-ink">
+                    Generate all with AI
+                  </p>
+                  <p className="text-[11px] text-fb-mute">
+                    {isSub || parent !== "none"
+                      ? "Fills SEO, description, icon, image, and banner for this subcategory"
+                      : "Fills SEO, description, icon, image, and banner"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={aiFilling}
+                  onClick={() => void generateAllWithAi()}
+                  className="admin-btn admin-btn-primary disabled:opacity-60"
+                >
+                  {aiFilling ? "Generating..." : "Generate all with AI"}
+                </button>
+              </div>
+            ) : (
+              <p className="text-[11px] text-fb-mute">
+                Write the name first, then AI can fill the rest.
+              </p>
+            )}
+            {aiNote ? (
+              <p className="text-[12px] font-medium text-fb-green">{aiNote}</p>
+            ) : null}
 
             <div>
               <FieldLabel

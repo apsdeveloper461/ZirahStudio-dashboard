@@ -11,6 +11,7 @@ import {
   uploadImage,
   type Category,
 } from "@/app/lib/api";
+import { generateFakeReviews } from "@/app/lib/fake-reviews";
 
 const numberSizePresets = ["32", "34", "36", "38", "40", "42"];
 const letterSizePresets = ["A", "B", "C", "D", "XS", "S", "M", "L", "XL"];
@@ -135,6 +136,8 @@ export default function AddProductPage({ productId }: { productId?: string }) {
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [existingImages, setExistingImages] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  const [aiFilling, setAiFilling] = useState(false);
+  const [aiNote, setAiNote] = useState("");
   const [loading, setLoading] = useState(editing);
   const [error, setError] = useState("");
 
@@ -157,6 +160,13 @@ export default function AddProductPage({ productId }: { productId?: string }) {
     ],
     [existingImages, imageFiles],
   );
+  const parentName = parents.find((item) => item.id === parentCategory)?.name || "";
+  const subName = subs.find((item) => item.id === subCategory)?.name || "";
+  const canFillWithAi = Boolean(
+    name.trim() && parentCategory && (!subs.length || subCategory),
+  );
+  const reviewCountNum = Math.floor(Number(reviewCount) || 0);
+  const canGenerateReviews = reviewCountNum > 0;
 
   useEffect(() => {
     return () => {
@@ -258,6 +268,79 @@ export default function AddProductPage({ productId }: { productId?: string }) {
   function toggleColor(color: string) {
     setSelectedColors((list) =>
       list.includes(color) ? list.filter((c) => c !== color) : [...list, color],
+    );
+  }
+
+  async function fillWithAi() {
+    if (!canFillWithAi) {
+      setError("Select product name, category, and subcategory first");
+      return;
+    }
+    try {
+      setAiFilling(true);
+      setError("");
+      setAiNote("");
+      const res = await fetch("/api/ai/product-fill", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim(),
+          category: parentName,
+          subcategory: subName,
+        }),
+      });
+      const body = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        sku?: string;
+        shortDescription?: string;
+        description?: string;
+        slug?: string;
+        material?: string;
+        gender?: string;
+        care?: string;
+        returnPolicy?: string;
+        sizeBands?: string[];
+        sizeLetters?: string[];
+        colors?: string[];
+        metaTitle?: string;
+        metaDescription?: string;
+        metaKeywords?: string;
+      };
+      if (!res.ok) {
+        throw new Error(body.error || "Could not fill fields with AI");
+      }
+      if (body.sku) setSku(body.sku);
+      if (body.shortDescription) setShortDesc(body.shortDescription);
+      if (body.description) setFullDesc(body.description);
+      if (body.slug) {
+        setSlug(body.slug);
+        setSlugLocked(true);
+      }
+      if (body.material) setMaterial(body.material);
+      if (body.gender) setGender(body.gender);
+      if (body.care) setCare(body.care);
+      if (body.returnPolicy) setReturnPolicy(body.returnPolicy);
+      if (body.sizeBands?.length) setSelectedBands(body.sizeBands);
+      if (body.sizeLetters?.length) setSelectedLetters(body.sizeLetters);
+      if (body.colors?.length) setSelectedColors(body.colors);
+      if (body.metaTitle) setMetaTitle(body.metaTitle);
+      if (body.metaDescription) setMetaDesc(body.metaDescription);
+      if (body.metaKeywords) setKeywords(body.metaKeywords);
+      setAiNote("AI filled the SEO content. Review it before saving.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not fill fields with AI");
+    } finally {
+      setAiFilling(false);
+    }
+  }
+
+  function generateReviews() {
+    if (!canGenerateReviews) return;
+    setFakeReviews(
+      generateFakeReviews({
+        count: reviewCountNum,
+        rating: Number(rating || 5),
+      }),
     );
   }
 
@@ -465,6 +548,34 @@ export default function AddProductPage({ productId }: { productId?: string }) {
               </select>
             </div>
           </div>
+
+          {canFillWithAi ? (
+            <div className="mt-4 flex flex-col gap-2 rounded-2xl border border-fb-pink/30 bg-fb-pink-mist/60 px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-sm font-semibold text-fb-ink">
+                  Fill other fields with AI
+                </p>
+                <p className="text-[11px] text-fb-mute">
+                  Description, sizes, colors, material, care, and SEO fields auto-fill
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={aiFilling}
+                onClick={() => void fillWithAi()}
+                className="inline-flex h-10 items-center justify-center rounded-xl bg-fb-pink px-4 text-xs font-bold tracking-wide text-white uppercase transition hover:bg-fb-pink-deep disabled:opacity-60"
+              >
+                {aiFilling ? "Filling..." : "Fill with AI"}
+              </button>
+            </div>
+          ) : (
+            <p className="mt-3 text-[11px] text-fb-mute">
+              Select name, category, and subcategory first. Then AI can fill the rest.
+            </p>
+          )}
+          {aiNote ? (
+            <p className="mt-2 text-xs font-medium text-fb-green">{aiNote}</p>
+          ) : null}
 
           <div className="mt-3">
             <div className="mb-1.5 flex items-center justify-between">
@@ -846,7 +957,7 @@ export default function AddProductPage({ productId }: { productId?: string }) {
           Reviews & viewing
         </h2>
         <p className="mt-1 text-xs text-fb-mute">
-          Fake numbers yahan set karo. Website pe real reviews aur live viewers inke sath add ho jayenge.
+          Set fake numbers here. Real reviews and live viewers are added on the website.
         </p>
 
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -865,6 +976,15 @@ export default function AddProductPage({ productId }: { productId?: string }) {
               onChange={(e) => setReviewCount(e.target.value)}
               className="h-11 w-full rounded-xl border border-fb-line px-3 text-sm outline-none focus:border-fb-pink"
             />
+            {canGenerateReviews ? (
+              <button
+                type="button"
+                onClick={generateReviews}
+                className="mt-2 inline-flex h-9 w-full items-center justify-center rounded-xl border border-fb-pink bg-fb-pink-wash px-3 text-[11px] font-semibold text-fb-pink"
+              >
+                Generate {Math.min(25, reviewCountNum)} fake reviews
+              </button>
+            ) : null}
           </div>
           <div>
             <FieldLabel>Sold count</FieldLabel>

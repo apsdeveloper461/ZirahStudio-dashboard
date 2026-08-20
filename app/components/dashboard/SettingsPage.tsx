@@ -636,7 +636,7 @@ export default function SettingsPage() {
                 <input className={inputClass()} value={smtpPort} onChange={(e) => setSmtpPort(e.target.value)} />
               </Field>
             </div>
-            <p className="mt-2 text-[12px] text-fb-mute">SMTP password yahan save nahi hota. Server env me rakho.</p>
+            <p className="mt-2 text-[12px] text-fb-mute">SMTP password is not saved here. Keep it in server env.</p>
             <SaveButton
               onClick={() =>
                 void persist("Email settings", {
