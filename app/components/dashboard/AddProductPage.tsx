@@ -87,6 +87,7 @@ function slugify(value: string) {
 export default function AddProductPage({ productId }: { productId?: string }) {
   const router = useRouter();
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
   const editing = Boolean(productId);
 
   const [categories, setCategories] = useState<Category[]>([]);
@@ -96,6 +97,7 @@ export default function AddProductPage({ productId }: { productId?: string }) {
   const [fullDesc, setFullDesc] = useState("");
   const [parentCategory, setParentCategory] = useState("");
   const [subCategory, setSubCategory] = useState("");
+  const [productIdea, setProductIdea] = useState("");
   const [selectedBands, setSelectedBands] = useState<string[]>([]);
   const [selectedLetters, setSelectedLetters] = useState<string[]>([]);
   const [customBand, setCustomBand] = useState("");
@@ -135,6 +137,9 @@ export default function AddProductPage({ productId }: { productId?: string }) {
   const [loadedCategoryId, setLoadedCategoryId] = useState("");
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [existingImages, setExistingImages] = useState<string[]>([]);
+  const [videoFiles, setVideoFiles] = useState<File[]>([]);
+  const [existingVideos, setExistingVideos] = useState<string[]>([]);
+  const [videoUrlInput, setVideoUrlInput] = useState("");
   const [saving, setSaving] = useState(false);
   const [aiFilling, setAiFilling] = useState(false);
   const [aiNote, setAiNote] = useState("");
@@ -160,6 +165,13 @@ export default function AddProductPage({ productId }: { productId?: string }) {
     ],
     [existingImages, imageFiles],
   );
+  const videoPreviews = useMemo(
+    () => [
+      ...existingVideos,
+      ...videoFiles.map((file) => URL.createObjectURL(file)),
+    ],
+    [existingVideos, videoFiles],
+  );
   const parentName = parents.find((item) => item.id === parentCategory)?.name || "";
   const subName = subs.find((item) => item.id === subCategory)?.name || "";
   const canFillWithAi = Boolean(
@@ -175,6 +187,14 @@ export default function AddProductPage({ productId }: { productId?: string }) {
       });
     };
   }, [imagePreviews]);
+
+  useEffect(() => {
+    return () => {
+      videoPreviews.forEach((url) => {
+        if (url.startsWith("blob:")) URL.revokeObjectURL(url);
+      });
+    };
+  }, [videoPreviews]);
 
   useEffect(() => {
     fetchCategories("all")
@@ -239,6 +259,9 @@ export default function AddProductPage({ productId }: { productId?: string }) {
         setExistingImages(
           item.images.length ? item.images : item.image_url ? [item.image_url] : [],
         );
+        setExistingVideos(
+          item.videos?.length ? item.videos : item.video_url ? [item.video_url] : [],
+        );
         setLoadedCategoryId(item.category_id || "");
       })
       .catch((err) => {
@@ -287,6 +310,7 @@ export default function AddProductPage({ productId }: { productId?: string }) {
           name: name.trim(),
           category: parentName,
           subcategory: subName,
+          idea: productIdea.trim(),
         }),
       });
       const body = (await res.json().catch(() => ({}))) as {
@@ -354,6 +378,32 @@ export default function AddProductPage({ productId }: { productId?: string }) {
     setImageFiles((list) => [...list, ...next]);
   }
 
+  function pickVideos(files: FileList | null) {
+    if (!files?.length) return;
+    const next = Array.from(files).filter((file) => file.type.startsWith("video/"));
+    if (!next.length) {
+      window.alert("Please choose video files.");
+      return;
+    }
+    const tooBig = next.find((file) => file.size > 25 * 1024 * 1024);
+    if (tooBig) {
+      window.alert("Each video must be 25MB or smaller.");
+      return;
+    }
+    setVideoFiles((list) => [...list, ...next]);
+  }
+
+  function addVideoUrl() {
+    const url = videoUrlInput.trim();
+    if (!url) return;
+    if (!/^https?:\/\//i.test(url)) {
+      window.alert("Paste a full video URL starting with http or https.");
+      return;
+    }
+    if (!existingVideos.includes(url)) setExistingVideos((list) => [...list, url]);
+    setVideoUrlInput("");
+  }
+
   async function save(nextStatus: string) {
     try {
       setSaving(true);
@@ -377,6 +427,12 @@ export default function AddProductPage({ productId }: { productId?: string }) {
       }
       const images = [...existingImages, ...uploaded];
 
+      const uploadedVideos: string[] = [];
+      for (const file of videoFiles) {
+        uploadedVideos.push(await uploadImage(file, "product-videos"));
+      }
+      const videos = [...existingVideos, ...uploadedVideos];
+
       const payload = {
         name: name.trim(),
         slug,
@@ -386,6 +442,8 @@ export default function AddProductPage({ productId }: { productId?: string }) {
         category_id: subCategory || parentCategory,
         image_url: images[0] || null,
         images,
+        videos,
+        video_url: videos[0] || null,
         price: Number(regularPrice),
         sale_price: salePrice ? Number(salePrice) : null,
         cost_price: costPrice ? Number(costPrice) : null,
@@ -549,6 +607,20 @@ export default function AddProductPage({ productId }: { productId?: string }) {
             </div>
           </div>
 
+          <div className="mt-3">
+            <FieldLabel>Product idea for AI</FieldLabel>
+            <textarea
+              value={productIdea}
+              onChange={(e) => setProductIdea(e.target.value)}
+              rows={4}
+              placeholder="Write what this product actually is: fabric, padding, fit, who it is for, special details..."
+              className="w-full rounded-xl border border-fb-line px-3 py-2.5 text-sm outline-none focus:border-fb-pink"
+            />
+            <p className="mt-1 text-[11px] text-fb-mute">
+              AI uses this as the source. Example: non-padded pink net lace bridal bra, underwired, light support.
+            </p>
+          </div>
+
           {canFillWithAi ? (
             <div className="mt-4 flex flex-col gap-2 rounded-2xl border border-fb-pink/30 bg-fb-pink-mist/60 px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
@@ -556,7 +628,7 @@ export default function AddProductPage({ productId }: { productId?: string }) {
                   Fill other fields with AI
                 </p>
                 <p className="text-[11px] text-fb-mute">
-                  Description, sizes, colors, material, care, and SEO fields auto-fill
+                  Uses your product idea to fill description, sizes, colors, material, care, and SEO
                 </p>
               </div>
               <button
@@ -649,6 +721,81 @@ export default function AddProductPage({ productId }: { productId?: string }) {
                         } else {
                           setImageFiles((list) =>
                             list.filter((_, i) => i !== index - existingImages.length),
+                          );
+                        }
+                      }}
+                      className="absolute top-1 right-1 rounded-full bg-white/90 px-1.5 text-xs text-rose-600"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </div>
+
+          <div className="mt-6">
+            <FieldLabel>Product Videos</FieldLabel>
+            <input
+              ref={videoInputRef}
+              type="file"
+              accept="video/mp4,video/webm,video/quicktime"
+              multiple
+              className="hidden"
+              onChange={(e) => {
+                pickVideos(e.target.files);
+                e.currentTarget.value = "";
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => videoInputRef.current?.click()}
+              className="flex min-h-[110px] w-full flex-col items-center justify-center rounded-2xl border border-dashed border-fb-pink/40 bg-fb-pink-mist/50 px-4 py-5 text-center"
+            >
+              <p className="text-sm font-semibold text-fb-ink">
+                Click to upload videos
+              </p>
+              <p className="mt-1 text-xs text-fb-mute">MP4, WEBM, MOV up to 25MB</p>
+            </button>
+
+            <div className="mt-3 flex gap-2">
+              <input
+                value={videoUrlInput}
+                onChange={(e) => setVideoUrlInput(e.target.value)}
+                placeholder="Or paste YouTube / video URL"
+                className="h-10 flex-1 rounded-xl border border-fb-line px-3 text-sm outline-none focus:border-fb-pink"
+              />
+              <button
+                type="button"
+                onClick={addVideoUrl}
+                className="h-10 rounded-xl border border-fb-pink px-3 text-xs font-semibold text-fb-pink"
+              >
+                + Add URL
+              </button>
+            </div>
+
+            {videoPreviews.length ? (
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {videoPreviews.map((src, index) => (
+                  <div
+                    key={`${src}-${index}`}
+                    className="relative overflow-hidden rounded-xl border border-fb-line bg-black"
+                  >
+                    {/youtube\.com|youtu\.be/i.test(src) ? (
+                      <div className="flex aspect-video items-center justify-center bg-fb-pink-mist text-xs font-semibold text-fb-ink">
+                        YouTube video
+                      </div>
+                    ) : (
+                      <video src={src} muted className="aspect-video w-full object-cover" />
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (index < existingVideos.length) {
+                          setExistingVideos((list) => list.filter((_, i) => i !== index));
+                        } else {
+                          setVideoFiles((list) =>
+                            list.filter((_, i) => i !== index - existingVideos.length),
                           );
                         }
                       }}

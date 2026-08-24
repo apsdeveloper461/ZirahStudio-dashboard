@@ -77,7 +77,7 @@ function fileToBase64(file: File) {
       const base64 = result.includes(',') ? result.split(',')[1] : result
       resolve(base64)
     }
-    reader.onerror = () => reject(new Error('Could not read image'))
+    reader.onerror = () => reject(new Error('Could not read file'))
     reader.readAsDataURL(file)
   })
 }
@@ -138,6 +138,7 @@ export type Product = {
   parent_category_slug: string | null
   image_url: string | null
   images: string[]
+  videos: string[]
   video_url: string | null
   price: number
   sale_price: number | null
@@ -191,6 +192,7 @@ export type ProductPayload = {
   category_id?: string | null
   image_url?: string | null
   images?: string[]
+  videos?: string[]
   video_url?: string | null
   price?: number
   sale_price?: number | null

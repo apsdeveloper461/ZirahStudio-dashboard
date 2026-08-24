@@ -85,11 +85,13 @@ export async function POST(request: Request) {
       name?: string;
       category?: string;
       subcategory?: string;
+      idea?: string;
     };
 
     const name = body.name?.trim() || "";
     const category = body.category?.trim() || "";
     const subcategory = body.subcategory?.trim() || "";
+    const idea = body.idea?.trim() || "";
 
     if (!name || !category) {
       return NextResponse.json(
@@ -109,6 +111,13 @@ Keep tone modest, premium, and trustworthy.`,
 - Category: ${category}
 - Subcategory: ${subcategory || "None"}
 ${subcategory ? `Write specifically for the "${subcategory}" subcategory under "${category}".` : "No subcategory was selected. Write for the parent category only."}
+
+${idea
+  ? `Seller's product idea (this is the source of truth — follow it closely):
+${idea}
+
+Turn this idea into clear customer-facing copy. Keep the real product facts from the idea (padding, fabric, color, fit, who it is for). Do not invent a different product.`
+  : "No extra product idea was given. Infer details only from the name, category, and subcategory."}
 
 Return this JSON shape:
 {

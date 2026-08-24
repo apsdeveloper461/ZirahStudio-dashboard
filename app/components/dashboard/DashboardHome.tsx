@@ -214,12 +214,19 @@ export default function DashboardHome() {
   const topProducts = reports?.topProducts || [];
   const recentOrders = orders.slice(0, 6);
   const pageViews = useMemo(() => {
-    const pages = visitors?.topPages || [];
-    const total = pages.reduce((sum, page) => sum + page.views, 0) || 1;
-    return pages.slice(0, 6).map((page) => ({
-      name: pageLabel(page.path),
-      visitors: page.views,
-      percent: Math.round((page.views / total) * 1000) / 10,
+    const grouped = new Map<string, number>();
+    for (const page of visitors?.topPages || []) {
+      const name = pageLabel(page.path);
+      grouped.set(name, (grouped.get(name) || 0) + page.views);
+    }
+    const pages = [...grouped.entries()]
+      .map(([name, visitors]) => ({ name, visitors }))
+      .sort((a, b) => b.visitors - a.visitors)
+      .slice(0, 6);
+    const total = pages.reduce((sum, page) => sum + page.visitors, 0) || 1;
+    return pages.map((page) => ({
+      ...page,
+      percent: Math.round((page.visitors / total) * 1000) / 10,
     }));
   }, [visitors]);
 
@@ -304,8 +311,8 @@ export default function DashboardHome() {
           </div>
           {topProducts.length ? (
             <ul className="space-y-3">
-              {topProducts.map((product) => (
-                <li key={product.name} className="flex items-center gap-3">
+              {topProducts.map((product, index) => (
+                <li key={`${product.name}-${index}`} className="flex items-center gap-3">
                   <span
                     className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xs font-bold text-fb-ink"
                     style={{ backgroundColor: product.tone }}

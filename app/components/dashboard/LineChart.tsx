@@ -50,8 +50,8 @@ export default function LineChart({
         role="img"
         aria-label="Chart"
       >
-        {yTicks.map((tick) => (
-          <g key={tick.label}>
+        {yTicks.map((tick, index) => (
+          <g key={`y-${index}`}>
             <line
               x1={padX}
               y1={tick.y}
@@ -85,9 +85,9 @@ export default function LineChart({
           strokeLinecap="round"
         />
 
-        {points.map((p) => (
+        {points.map((p, index) => (
           <circle
-            key={p.label}
+            key={`pt-${index}`}
             cx={p.x}
             cy={p.y}
             r="4"
@@ -97,9 +97,9 @@ export default function LineChart({
           />
         ))}
 
-        {points.map((p) => (
+        {points.map((p, index) => (
           <text
-            key={`${p.label}-x`}
+            key={`x-${index}`}
             x={p.x}
             y={height - 4}
             textAnchor="middle"
