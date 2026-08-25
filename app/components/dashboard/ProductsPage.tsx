@@ -346,7 +346,14 @@ export default function ProductsPage() {
                     <p className="font-semibold text-fb-ink">
                       {money(product.sale_price || product.price)}
                     </p>
-                    {product.sale_price ? (
+                    {product.pack_qty && product.pack_qty >= 2 ? (
+                      <p className="text-[12px] text-fb-pink">
+                        {product.pack_qty} items
+                        {product.pack_display === "unit" && product.sale_price
+                          ? ` · Rs ${Math.round(product.sale_price / product.pack_qty).toLocaleString("en-PK")} each`
+                          : ""}
+                      </p>
+                    ) : product.sale_price ? (
                       <p className="text-[12px] text-fb-mute line-through">
                         {money(product.price)}
                       </p>

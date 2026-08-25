@@ -69,31 +69,25 @@ export function updateCategory(id: string, payload: CategoryPayload) {
   })
 }
 
-function fileToBase64(file: File) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => {
-      const result = String(reader.result || '')
-      const base64 = result.includes(',') ? result.split(',')[1] : result
-      resolve(base64)
-    }
-    reader.onerror = () => reject(new Error('Could not read file'))
-    reader.readAsDataURL(file)
-  })
-}
-
 export async function uploadImage(file: File, folder = 'categories') {
-  const data = await fileToBase64(file)
-  const body = await request<{ url: string }>('/api/uploads', {
-    method: 'POST',
-    body: JSON.stringify({
-      fileName: file.name,
-      contentType: file.type,
-      data,
-      folder,
-    }),
+  const signed = await request<{ signedUrl: string; url: string }>(
+    '/api/uploads/sign',
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        fileName: file.name,
+        contentType: file.type || 'application/octet-stream',
+        folder,
+      }),
+    },
+  )
+  const put = await fetch(signed.signedUrl, {
+    method: 'PUT',
+    headers: { 'Content-Type': file.type || 'application/octet-stream' },
+    body: file,
   })
-  return body.url
+  if (!put.ok) throw new Error('Could not upload file')
+  return signed.url
 }
 
 export function deleteCategory(id: string) {
@@ -168,6 +162,9 @@ export type Product = {
   sizes: string[]
   size_bands: string[]
   size_letters: string[]
+  pack_qty: number | null
+  pack_display: 'unit' | 'pack' | null
+  social_content?: string
   colors: ProductColor[]
   features: string[]
   highlights: string[]
@@ -223,6 +220,9 @@ export type ProductPayload = {
   sizes?: string[] | { bands: string[]; letters: string[] }
   size_bands?: string[]
   size_letters?: string[]
+  pack_qty?: number | null
+  pack_display?: 'unit' | 'pack' | null
+  social_content?: string | null
   colors?: ProductColor[]
   features?: string[]
   highlights?: string[]

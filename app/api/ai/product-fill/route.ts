@@ -32,7 +32,7 @@ type AiProductFill = {
   slug?: string;
   material?: string;
   gender?: string;
-  care?: string;
+  care?: string | string[];
   returnPolicy?: string;
   sizeBands?: string[];
   sizeLetters?: string[];
@@ -55,6 +55,22 @@ function clip(value: string, max: number) {
   const text = value.replace(/\s+/g, " ").trim();
   if (text.length <= max) return text;
   return text.slice(0, max).replace(/\s+\S*$/, "").trim();
+}
+
+function asCareLines(value: unknown): string {
+  let lines: string[] = [];
+  if (Array.isArray(value)) {
+    lines = value.map(String);
+  } else {
+    const text = String(value || "").trim();
+    if (!text) return "";
+    lines = /[\n|]/.test(text) ? text.split(/[\n|]/) : [text];
+  }
+  return lines
+    .map((line) => line.replace(/^[-*\d.)\s]+/, "").trim())
+    .filter(Boolean)
+    .slice(0, 8)
+    .join("\n");
 }
 
 function pickAllowed(values: unknown, allowed: readonly string[]) {
@@ -127,7 +143,7 @@ Return this JSON shape:
   "slug": "lowercase-seo-url-slug",
   "material": "short material name",
   "gender": "Female or Unisex",
-  "care": "3 to 5 care lines separated by newline",
+  "care": ["4 to 6 short care lines that match THIS product fabric and category"],
   "returnPolicy": "7 Days Easy Return",
   "sizeBands": ["32","34","36"] from only ${ALLOWED_BANDS.join(", ")},
   "sizeLetters": ["A","B","C"] or clothing letters from only ${ALLOWED_LETTERS.join(", ")}. Pick the set that fits this product. Bras use number+letter cups. Apparel may use XS-XL only.",
@@ -141,6 +157,7 @@ Rules:
 - Do not invent prices, stock, or reviews.
 - Do not change the product name.
 - All text must be English only.
+- care must match this product. Silk/satin: dry clean or hand wash cold. Cotton: gentle wash. Bras/lingerie/lace: hand wash, no bleach, air dry. Kitchen/gadgets: wipe clean. Do not use generic care for every product.
 - returnPolicy must be one of: ${RETURN_POLICIES.join(" | ")}
 - Prefer 7 Days Easy Return unless the product should not be returned.`,
     });
@@ -160,7 +177,7 @@ Rules:
       slug,
       material: (data.material || "").trim().slice(0, 80),
       gender,
-      care: (data.care || "").trim(),
+      care: asCareLines(data.care),
       returnPolicy,
       sizeBands: pickAllowed(data.sizeBands, ALLOWED_BANDS),
       sizeLetters: pickAllowed(data.sizeLetters, ALLOWED_LETTERS),

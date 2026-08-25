@@ -11,7 +11,6 @@ import {
   uploadImage,
   type Category,
 } from "@/app/lib/api";
-import { generateFakeReviews } from "@/app/lib/fake-reviews";
 
 const numberSizePresets = ["32", "34", "36", "38", "40", "42"];
 const letterSizePresets = ["A", "B", "C", "D", "XS", "S", "M", "L", "XL"];
@@ -105,6 +104,9 @@ export default function AddProductPage({ productId }: { productId?: string }) {
   const [selectedColors, setSelectedColors] = useState<string[]>([]);
   const [regularPrice, setRegularPrice] = useState("");
   const [salePrice, setSalePrice] = useState("");
+  const [bundleOn, setBundleOn] = useState(false);
+  const [packQty, setPackQty] = useState("5");
+  const [packDisplay, setPackDisplay] = useState<"unit" | "pack">("unit");
   const [costPrice, setCostPrice] = useState("");
   const [stock, setStock] = useState("0");
   const [lowStock, setLowStock] = useState("10");
@@ -142,6 +144,11 @@ export default function AddProductPage({ productId }: { productId?: string }) {
   const [videoUrlInput, setVideoUrlInput] = useState("");
   const [saving, setSaving] = useState(false);
   const [aiFilling, setAiFilling] = useState(false);
+  const [aiCareFilling, setAiCareFilling] = useState(false);
+  const [aiReviewFilling, setAiReviewFilling] = useState(false);
+  const [aiSocialFilling, setAiSocialFilling] = useState(false);
+  const [socialCopied, setSocialCopied] = useState(false);
+  const [socialContent, setSocialContent] = useState("");
   const [aiNote, setAiNote] = useState("");
   const [loading, setLoading] = useState(editing);
   const [error, setError] = useState("");
@@ -179,6 +186,12 @@ export default function AddProductPage({ productId }: { productId?: string }) {
   );
   const reviewCountNum = Math.floor(Number(reviewCount) || 0);
   const canGenerateReviews = reviewCountNum > 0;
+  const packQtyNum = Math.floor(Number(packQty) || 0);
+  const packTotalNum = Number(salePrice || 0);
+  const packUnitNum =
+    bundleOn && packQtyNum >= 2 && packTotalNum > 0
+      ? Math.round(packTotalNum / packQtyNum)
+      : 0;
 
   useEffect(() => {
     return () => {
@@ -239,6 +252,9 @@ export default function AddProductPage({ productId }: { productId?: string }) {
         setSelectedColors(item.colors.map((color) => color.name));
         setRegularPrice(item.price ? String(item.price) : "");
         setSalePrice(item.sale_price ? String(item.sale_price) : "");
+        setBundleOn(Boolean(item.pack_qty && item.pack_qty >= 2));
+        setPackQty(item.pack_qty && item.pack_qty >= 2 ? String(item.pack_qty) : "5");
+        setPackDisplay(item.pack_display === "pack" ? "pack" : "unit");
         setCostPrice(item.cost_price ? String(item.cost_price) : "");
         setStock(String(item.stock ?? 0));
         setLowStock(String(item.low_stock_threshold ?? 10));
@@ -261,6 +277,7 @@ export default function AddProductPage({ productId }: { productId?: string }) {
         setSoldCount(String(item.sold_count ?? 0));
         setViewingCount(String(item.viewing_count ?? 15));
         setFakeReviews(item.fake_reviews || []);
+        setSocialContent(item.social_content || "");
         setExistingImages(
           item.images.length ? item.images : item.image_url ? [item.image_url] : [],
         );
@@ -369,14 +386,131 @@ export default function AddProductPage({ productId }: { productId?: string }) {
     }
   }
 
-  function generateReviews() {
+  async function fillCareWithAi() {
+    if (!canFillWithAi) {
+      setError("Select product name and at least one category first");
+      return;
+    }
+    try {
+      setAiCareFilling(true);
+      setError("");
+      const res = await fetch("/api/ai/product-care", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim(),
+          category: parentName,
+          subcategory: subName,
+          idea: productIdea.trim(),
+          material: material.trim(),
+        }),
+      });
+      const body = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        care?: string;
+      };
+      if (!res.ok) {
+        throw new Error(body.error || "Could not generate care instructions");
+      }
+      if (body.care) setCare(body.care);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not generate care instructions",
+      );
+    } finally {
+      setAiCareFilling(false);
+    }
+  }
+
+  async function generateReviews() {
     if (!canGenerateReviews) return;
-    setFakeReviews(
-      generateFakeReviews({
-        count: reviewCountNum,
-        rating: Number(rating || 5),
-      }),
-    );
+    if (!canFillWithAi) {
+      setError("Select product name and at least one category first");
+      return;
+    }
+    try {
+      setAiReviewFilling(true);
+      setError("");
+      const res = await fetch("/api/ai/product-reviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim(),
+          category: parentName,
+          subcategory: subName,
+          idea: productIdea.trim(),
+          material: material.trim(),
+          colors: selectedColors,
+          sizes: [...selectedBands, ...selectedLetters],
+          count: reviewCountNum,
+          rating: Number(rating || 5),
+        }),
+      });
+      const body = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        reviews?: { name: string; rating: number; comment: string }[];
+      };
+      if (!res.ok) {
+        throw new Error(body.error || "Could not generate reviews");
+      }
+      if (body.reviews?.length) {
+        setFakeReviews(body.reviews.map((review) => ({ ...review, images: [] })));
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not generate reviews");
+    } finally {
+      setAiReviewFilling(false);
+    }
+  }
+
+  async function generateSocialContent() {
+    if (!canFillWithAi) {
+      setError("Select product name and at least one category first");
+      return;
+    }
+    try {
+      setAiSocialFilling(true);
+      setError("");
+      const res = await fetch("/api/ai/product-social", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim(),
+          slug,
+          category: parentName,
+          subcategory: subName,
+          idea: productIdea.trim(),
+          material: material.trim(),
+          price: regularPrice,
+          salePrice: salePrice,
+        }),
+      });
+      const body = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        content?: string;
+      };
+      if (!res.ok) {
+        throw new Error(body.error || "Could not generate social content");
+      }
+      if (body.content) setSocialContent(body.content);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not generate social content",
+      );
+    } finally {
+      setAiSocialFilling(false);
+    }
+  }
+
+  async function copySocialContent() {
+    if (!socialContent.trim()) return;
+    try {
+      await navigator.clipboard.writeText(socialContent);
+      setSocialCopied(true);
+      window.setTimeout(() => setSocialCopied(false), 1800);
+    } catch {
+      setError("Could not copy. Select the text and copy it yourself.");
+    }
   }
 
   function pickImages(files: FileList | null) {
@@ -431,6 +565,16 @@ export default function AddProductPage({ productId }: { productId?: string }) {
         setError("Regular price is required");
         return;
       }
+      if (bundleOn) {
+        if (Math.floor(Number(packQty) || 0) < 2) {
+          setError("Pack sale needs at least 2 items");
+          return;
+        }
+        if (!salePrice) {
+          setError("Add the pack amount, like 5000 for 5 items");
+          return;
+        }
+      }
 
       const uploaded: string[] = [];
       for (const file of imageFiles) {
@@ -458,6 +602,8 @@ export default function AddProductPage({ productId }: { productId?: string }) {
         video_url: videos[0] || null,
         price: Number(regularPrice),
         sale_price: salePrice ? Number(salePrice) : null,
+        pack_qty: bundleOn ? Math.floor(Number(packQty) || 0) : null,
+        pack_display: bundleOn ? packDisplay : null,
         cost_price: costPrice ? Number(costPrice) : null,
         stock: Number(stock || 0),
         stock_status: stockStatus,
@@ -480,6 +626,7 @@ export default function AddProductPage({ productId }: { productId?: string }) {
         sold_count: Number(soldCount || 0),
         viewing_count: Number(viewingCount || 0),
         fake_reviews: fakeReviews,
+        social_content: socialContent.trim() || null,
         meta_title: metaTitle,
         meta_description: metaDesc,
         meta_keywords: keywords,
@@ -990,13 +1137,100 @@ export default function AddProductPage({ productId }: { productId?: string }) {
                 className="h-11 w-full rounded-xl border border-fb-line px-3 text-sm outline-none focus:border-fb-pink"
               />
             </div>
-            <div>
-              <FieldLabel>Sale Price (PKR)</FieldLabel>
-              <input
-                value={salePrice}
-                onChange={(e) => setSalePrice(e.target.value)}
-                className="h-11 w-full rounded-xl border border-fb-line px-3 text-sm outline-none focus:border-fb-pink"
+            {!bundleOn ? (
+              <div>
+                <FieldLabel>Sale Price (PKR)</FieldLabel>
+                <input
+                  value={salePrice}
+                  onChange={(e) => setSalePrice(e.target.value)}
+                  className="h-11 w-full rounded-xl border border-fb-line px-3 text-sm outline-none focus:border-fb-pink"
+                />
+              </div>
+            ) : null}
+
+            <div className="rounded-xl border border-fb-line bg-fb-pink-mist/40 p-3">
+              <Toggle
+                checked={bundleOn}
+                onChange={setBundleOn}
+                label="Pack sale (e.g. 5 items in 5000)"
               />
+              <p className="mt-2 text-xs text-fb-mute">
+                Use this when the deal is for a set, like 5 pieces for one price.
+              </p>
+              {bundleOn ? (
+                <div className="mt-3 space-y-3">
+                  <div>
+                    <FieldLabel required>How many items in this pack?</FieldLabel>
+                    <input
+                      type="number"
+                      min={2}
+                      value={packQty}
+                      onChange={(e) => setPackQty(e.target.value)}
+                      className="h-11 w-full rounded-xl border border-fb-line bg-white px-3 text-sm outline-none focus:border-fb-pink"
+                    />
+                  </div>
+                  <div>
+                    <FieldLabel required>Amount for the whole pack (PKR)</FieldLabel>
+                    <input
+                      value={salePrice}
+                      onChange={(e) => setSalePrice(e.target.value)}
+                      placeholder="5000"
+                      className="h-11 w-full rounded-xl border border-fb-line bg-white px-3 text-sm outline-none focus:border-fb-pink"
+                    />
+                    <p className="mt-1 text-xs text-fb-mute">
+                      This is also the sale price the customer pays for 1 pack.
+                    </p>
+                  </div>
+                  <div>
+                    <FieldLabel>What price should shoppers see?</FieldLabel>
+                    <div className="mt-1 grid grid-cols-1 gap-2">
+                      <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-fb-line bg-white px-3 py-2.5 text-sm">
+                        <input
+                          type="radio"
+                          name="pack-display"
+                          checked={packDisplay === "unit"}
+                          onChange={() => setPackDisplay("unit")}
+                          className="mt-0.5"
+                        />
+                        <span>
+                          <span className="font-semibold text-fb-ink">1 item price</span>
+                          <span className="mt-0.5 block text-xs text-fb-mute">
+                            System splits the pack amount. Shop shows the 1-piece
+                            price, like Rs {packUnitNum ? packUnitNum.toLocaleString("en-PK") : "—"} ×{" "}
+                            {packQtyNum || "5"}.
+                          </span>
+                        </span>
+                      </label>
+                      <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-fb-line bg-white px-3 py-2.5 text-sm">
+                        <input
+                          type="radio"
+                          name="pack-display"
+                          checked={packDisplay === "pack"}
+                          onChange={() => setPackDisplay("pack")}
+                          className="mt-0.5"
+                        />
+                        <span>
+                          <span className="font-semibold text-fb-ink">Full pack price</span>
+                          <span className="mt-0.5 block text-xs text-fb-mute">
+                            Shop shows the whole pack amount
+                            {packTotalNum
+                              ? ` (Rs ${packTotalNum.toLocaleString("en-PK")})`
+                              : ""}
+                            .
+                          </span>
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+                  {packUnitNum > 0 ? (
+                    <p className="text-xs font-semibold text-fb-pink">
+                      Preview: Rs {packUnitNum.toLocaleString("en-PK")} × {packQtyNum}
+                      {" · "}
+                      Pack Rs {packTotalNum.toLocaleString("en-PK")}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
             <div>
               <FieldLabel>Cost Price (PKR)</FieldLabel>
@@ -1082,13 +1316,29 @@ export default function AddProductPage({ productId }: { productId?: string }) {
               </select>
             </div>
             <div>
-              <FieldLabel>Care Instructions</FieldLabel>
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-fb-ink">
+                  Care Instructions
+                </span>
+                <button
+                  type="button"
+                  disabled={aiCareFilling || !canFillWithAi}
+                  onClick={() => void fillCareWithAi()}
+                  className="h-8 shrink-0 rounded-lg border border-fb-pink px-2.5 text-[11px] font-semibold text-fb-pink disabled:opacity-60"
+                >
+                  {aiCareFilling ? "Generating..." : "Generate with AI"}
+                </button>
+              </div>
               <textarea
                 value={care}
                 onChange={(e) => setCare(e.target.value)}
-                rows={3}
+                rows={4}
+                placeholder="Hand wash cold&#10;Do not bleach&#10;Air dry only"
                 className="w-full rounded-xl border border-fb-line px-3 py-2.5 text-sm outline-none focus:border-fb-pink"
               />
+              <p className="mt-1 text-[11px] text-fb-mute">
+                Uses the product title and categories. Silk gets different care than cotton or kitchen items.
+              </p>
             </div>
             <div>
               <FieldLabel>Return Policy</FieldLabel>
@@ -1129,13 +1379,23 @@ export default function AddProductPage({ productId }: { productId?: string }) {
                 {name || "Product name"}
               </p>
               <p className="mt-2 text-lg font-bold text-fb-ink">
-                Rs. {Number(salePrice || regularPrice || 0).toLocaleString("en-PK")}
+                Rs.{" "}
+                {Number(
+                  bundleOn && packDisplay === "unit" && packUnitNum
+                    ? packUnitNum
+                    : salePrice || regularPrice || 0,
+                ).toLocaleString("en-PK")}
                 {salePrice && regularPrice ? (
                   <span className="ml-2 text-sm font-medium text-fb-mute line-through">
                     Rs. {Number(regularPrice).toLocaleString("en-PK")}
                   </span>
                 ) : null}
               </p>
+              {bundleOn && packUnitNum > 0 ? (
+                <p className="mt-1 text-sm font-semibold text-fb-pink">
+                  Rs {packUnitNum.toLocaleString("en-PK")} × {packQtyNum}
+                </p>
+              ) : null}
               <p className="mt-3 text-xs font-semibold text-fb-green">
                 Availability: {stockStatus}
               </p>
@@ -1149,7 +1409,8 @@ export default function AddProductPage({ productId }: { productId?: string }) {
           Reviews & viewing
         </h2>
         <p className="mt-1 text-xs text-fb-mute">
-          Set fake numbers here. Real reviews and live viewers are added on the website.
+          Set the numbers here. AI writes reviews about this product. Real reviews
+          and live viewers still come from the website.
         </p>
 
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -1171,10 +1432,13 @@ export default function AddProductPage({ productId }: { productId?: string }) {
             {canGenerateReviews ? (
               <button
                 type="button"
-                onClick={generateReviews}
-                className="mt-2 inline-flex h-9 w-full items-center justify-center rounded-xl border border-fb-pink bg-fb-pink-wash px-3 text-[11px] font-semibold text-fb-pink"
+                disabled={aiReviewFilling}
+                onClick={() => void generateReviews()}
+                className="mt-2 inline-flex h-9 w-full items-center justify-center rounded-xl border border-fb-pink bg-fb-pink-wash px-3 text-[11px] font-semibold text-fb-pink disabled:opacity-60"
               >
-                Generate {Math.min(25, reviewCountNum)} fake reviews
+                {aiReviewFilling
+                  ? "Writing reviews..."
+                  : `Generate ${Math.min(25, reviewCountNum)} reviews with AI`}
               </button>
             ) : null}
           </div>
@@ -1320,6 +1584,45 @@ export default function AddProductPage({ productId }: { productId?: string }) {
             </div>
           ) : null}
         </div>
+      </section>
+
+      <section className="admin-card mt-4 p-4 sm:p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h2 className="text-sm font-semibold text-fb-ink sm:text-base">
+              Content for social media
+            </h2>
+            <p className="mt-1 text-xs text-fb-mute">
+              AI writes a Facebook and Instagram post: pretty lines, hashtags, and
+              the product buy link. Copy and paste it on your page.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={aiSocialFilling || !canFillWithAi}
+              onClick={() => void generateSocialContent()}
+              className="h-9 rounded-lg border border-fb-pink px-3 text-[11px] font-semibold text-fb-pink disabled:opacity-60"
+            >
+              {aiSocialFilling ? "Writing..." : "Generate with AI"}
+            </button>
+            <button
+              type="button"
+              disabled={!socialContent.trim()}
+              onClick={() => void copySocialContent()}
+              className="h-9 rounded-lg border border-fb-line px-3 text-[11px] font-semibold text-fb-charcoal disabled:opacity-60"
+            >
+              {socialCopied ? "Copied" : "Copy"}
+            </button>
+          </div>
+        </div>
+        <textarea
+          value={socialContent}
+          onChange={(e) => setSocialContent(e.target.value)}
+          rows={12}
+          placeholder="Generate a post, then paste it on Facebook or Instagram."
+          className="mt-3 w-full rounded-xl border border-fb-line px-3 py-2.5 text-sm outline-none focus:border-fb-pink"
+        />
       </section>
 
       <section className="admin-card mt-4 p-4 sm:p-5">
