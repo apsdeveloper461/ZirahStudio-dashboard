@@ -13,18 +13,17 @@ type AiSocialFill = {
   firstComment?: string;
 };
 
+const SHOP_URL = "https://www.femalebazaar.com";
+
 function shopProductUrl(slug: string) {
-  const raw = (
-    process.env.NEXT_PUBLIC_FRONTEND_URL ||
-    process.env.FRONTEND_URL ||
-    "https://www.femalebazaar.com"
-  ).replace(/\/$/, "");
-  const base =
-    raw.includes("localhost") || raw.includes("127.0.0.1")
-      ? "https://www.femalebazaar.com"
-      : raw;
   const cleanSlug = slug.replace(/^\/+|\/+$/g, "") || "shop";
-  return `${base}/products/${cleanSlug}`;
+  return `${SHOP_URL}/products/${cleanSlug}`;
+}
+
+function withShopLinks(text: string, buyUrl: string) {
+  return text
+    .replace(/https?:\/\/dashboard\.femalebazaar\.com\/products\/[^\s)]+/gi, buyUrl)
+    .replace(/https?:\/\/dashboard\.femalebazaar\.com/gi, SHOP_URL);
 }
 
 function asLines(value: unknown) {
@@ -119,14 +118,18 @@ Rules:
 - 12 to 18 hashtags without the # symbol in JSON (we add # later)
 - Mix brand, product type, category, Pakistan, and shop intent
 - No spam like follow4follow. No competitor brand names
-- firstComment must include the exact buy URL ${buyUrl}`,
+- firstComment must include the exact buy URL ${buyUrl}
+- Never use dashboard.femalebazaar.com`,
     });
 
-    const hook = String(data.hook || "").trim();
-    const lines = asLines(data.lines);
+    const hook = withShopLinks(String(data.hook || "").trim(), buyUrl);
+    const lines = asLines(data.lines).map((line) => withShopLinks(line, buyUrl));
     const hashtags = asTags(data.hashtags);
-    const altText = String(data.altText || "").trim();
-    const firstComment = String(data.firstComment || "").trim();
+    const altText = withShopLinks(String(data.altText || "").trim(), buyUrl);
+    const firstComment = withShopLinks(
+      String(data.firstComment || "").trim(),
+      buyUrl,
+    );
 
     const post = [
       hook,

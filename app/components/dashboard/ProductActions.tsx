@@ -3,12 +3,10 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { shopProductUrl } from "@/app/lib/shop-url";
 
 export function frontendProductUrl(slug: string) {
-  const base =
-    process.env.NEXT_PUBLIC_FRONTEND_URL?.replace(/\/$/, "") ||
-    "http://localhost:3000";
-  return `${base}/products/${slug}`;
+  return shopProductUrl(slug);
 }
 
 export default function ProductActions({

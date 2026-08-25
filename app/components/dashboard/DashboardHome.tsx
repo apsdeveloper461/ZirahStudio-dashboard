@@ -13,6 +13,7 @@ import {
   type AdminReports,
   type AdminVisitors,
 } from "@/app/lib/api";
+import { shopBaseUrl } from "@/app/lib/shop-url";
 import { NavIcon } from "./icons";
 import LineChart from "./LineChart";
 
@@ -38,7 +39,7 @@ const actionHrefs: Record<string, string> = {
   "Add Category": "/categories/new",
   "Create Coupon": "/coupons/new",
   "Manage Orders": "/orders",
-  "View Website": process.env.NEXT_PUBLIC_FRONTEND_URL || "https://www.femalebazaar.com",
+  "View Website": shopBaseUrl(),
   "Sales & Offers": "/sales",
   "Website Traffic": "/reports/visitors",
   Settings: "/settings",

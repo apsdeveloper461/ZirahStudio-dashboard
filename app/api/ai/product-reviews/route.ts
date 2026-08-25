@@ -101,9 +101,13 @@ export async function POST(request: Request) {
       );
     }
 
+    const englishCount = Math.ceil(count / 2)
+    const romanCount = count - englishCount
+
     const data = await openaiJson<AiReviewsFill>({
       system: `You write realistic customer reviews for FemaleBazaar, a Pakistan women's store.
-Return JSON only. English only. Never use Urdu or Roman Urdu.
+Return JSON only.
+Each review is ONE language only. Never mix English and Roman Urdu in the same comment.
 Reviews must sound like real shoppers, not ads. Each review must be about THIS product only.`,
       user: `Write exactly ${count} unique reviews for:
 - Product name: ${name}
@@ -113,6 +117,14 @@ Reviews must sound like real shoppers, not ads. Each review must be about THIS p
 - Colors: ${colors.join(", ") || "Not set"}
 - Sizes: ${sizes.join(", ") || "Not set"}
 ${idea ? `- Product idea: ${idea}` : ""}
+
+Language split:
+- First ${englishCount} reviews: English only. Every word English. No Urdu. No Roman Urdu.
+- Next ${romanCount} reviews: Roman Urdu only (Urdu written in English letters). No English sentences mixed in.
+
+Bad mixed example (never do this): "Fit zabardast hai, very comfortable and packing was neat."
+Good English: "The fit is perfect and the packing was neat."
+Good Roman Urdu: "Fit zabardast hai aur packing bhi bohat achi thi."
 
 Target average rating: ${average} stars.
 Most reviews should be ${average} stars. If there are 6 or more, include 1 or 2 honest ${Math.max(3, average - 1)}-star notes (small things like shade, wait time, or snug first wear) that still recommend the product.
@@ -129,8 +141,9 @@ Rules:
 - Comments must mention something real about THIS item (fit, fabric, color, use, packing). A kitchen product must not talk about bras. A bra must not talk about pans.
 - Vary length: some 1 sentence, some 2-3 short sentences.
 - Do not copy the same sentence. Do not say "FemaleBazaar" in every review. Do not invent prices.
-- No hashtags. No all-caps. No fake order IDs.`,
-    });
+- No hashtags. No all-caps. No fake order IDs.
+- Never mix languages inside one comment.`,
+    })
 
     const reviews = asReviews(data.reviews, count, average);
     if (!reviews.length) {

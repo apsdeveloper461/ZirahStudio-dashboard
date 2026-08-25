@@ -3,19 +3,10 @@
 import Link from "next/link";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { shopCategoryUrl } from "@/app/lib/shop-url";
 
 export function frontendCategoryUrl(slug: string, parentSlug?: string | null) {
-  const base =
-    process.env.NEXT_PUBLIC_FRONTEND_URL?.replace(/\/$/, "") ||
-    "http://localhost:3000";
-  const params = new URLSearchParams();
-  if (parentSlug) {
-    params.set("category", parentSlug);
-    params.set("sub", slug);
-  } else {
-    params.set("category", slug);
-  }
-  return `${base}/collections?${params.toString()}`;
+  return shopCategoryUrl(slug, parentSlug);
 }
 
 export default function CategoryActions({
