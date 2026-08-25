@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 export function frontendCategoryUrl(slug: string, parentSlug?: string | null) {
   const base =
     process.env.NEXT_PUBLIC_FRONTEND_URL?.replace(/\/$/, "") ||
-    "http://localhost:3001";
+    "http://localhost:3000";
   const params = new URLSearchParams();
   if (parentSlug) {
     params.set("category", parentSlug);
@@ -21,11 +21,15 @@ export function frontendCategoryUrl(slug: string, parentSlug?: string | null) {
 export default function CategoryActions({
   id,
   name,
+  status,
   onDelete,
+  onStatus,
 }: {
   id: string;
   name: string;
+  status?: string;
   onDelete: (id: string, name: string) => void;
+  onStatus?: (id: string, nextStatus: "Active" | "Inactive") => void;
 }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState({ top: 0, left: 0 });
@@ -37,18 +41,32 @@ export default function CategoryActions({
     const button = buttonRef.current;
     if (!button) return;
     const rect = button.getBoundingClientRect();
-    const width = 160;
+    const menu = menuRef.current;
+    const width = Math.max(160, menu?.offsetWidth ?? 160);
+    const height = menu?.offsetHeight ?? 180;
+    const gap = 6;
+    const pad = 8;
     const left = Math.min(
-      Math.max(8, rect.right - width),
-      window.innerWidth - width - 8,
+      Math.max(pad, rect.right - width),
+      window.innerWidth - width - pad,
     );
-    setPos({ top: rect.bottom + 6, left });
+    const spaceBelow = window.innerHeight - rect.bottom - gap;
+    const openUp = spaceBelow < height + pad;
+    let top = openUp ? rect.top - height - gap : rect.bottom + gap;
+    top = Math.max(pad, Math.min(top, window.innerHeight - height - pad));
+    setPos({ top, left });
   }
 
   function toggle() {
-    if (!open) placeMenu();
     setOpen((v) => !v);
   }
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    placeMenu();
+    const id = window.requestAnimationFrame(placeMenu);
+    return () => window.cancelAnimationFrame(id);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -104,7 +122,7 @@ export default function CategoryActions({
               id={menuId}
               role="menu"
               style={{ top: pos.top, left: pos.left }}
-              className="fixed z-[80] min-w-[160px] rounded-xl border border-fb-line bg-white py-1 shadow-[0_12px_30px_rgba(17,24,39,0.16)]"
+              className="fixed z-[120] max-h-[min(240px,calc(100vh-16px))] min-w-[160px] overflow-y-auto rounded-xl border border-fb-line bg-white py-1 shadow-[0_12px_30px_rgba(17,24,39,0.16)]"
             >
               <Link
                 href={`/categories/${id}/edit`}
@@ -122,6 +140,22 @@ export default function CategoryActions({
               >
                 Preview
               </Link>
+              {onStatus ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpen(false);
+                    onStatus(
+                      id,
+                      status === "Active" ? "Inactive" : "Active",
+                    );
+                  }}
+                  className="block w-full px-3 py-2 text-left text-[13px] font-medium text-fb-ink hover:bg-fb-pink-wash hover:text-fb-pink"
+                >
+                  {status === "Active" ? "Set Inactive" : "Set Active"}
+                </button>
+              ) : null}
               <button
                 type="button"
                 role="menuitem"

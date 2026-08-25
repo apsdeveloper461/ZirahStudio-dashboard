@@ -102,6 +102,19 @@ export function deleteCategory(id: string) {
   })
 }
 
+export function bulkCategories(
+  ids: string[],
+  action: 'activate' | 'deactivate' | 'delete',
+) {
+  return request<{ ok: boolean; count: number; status?: string }>(
+    '/api/categories/bulk',
+    {
+      method: 'POST',
+      body: JSON.stringify({ ids, action }),
+    },
+  )
+}
+
 export function reorderCategories(items: { id: string; sort_order: number }[]) {
   return request<{ ok: boolean }>('/api/categories/reorder', {
     method: 'PATCH',
@@ -132,6 +145,10 @@ export type Product = {
   description: string
   short_description: string
   category_id: string | null
+  category_ids: string[]
+  category_links: { id: string; name: string; slug: string; parent_id: string | null }[]
+  category_slugs: string[]
+  parent_slugs: string[]
   category_name: string | null
   category_slug: string | null
   parent_category_name: string | null
@@ -190,6 +207,7 @@ export type ProductPayload = {
   description?: string
   short_description?: string
   category_id?: string | null
+  category_ids?: string[]
   image_url?: string | null
   images?: string[]
   videos?: string[]

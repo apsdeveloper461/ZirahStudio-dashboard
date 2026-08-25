@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { categoryTips } from "@/app/data/categories";
 import {
+  bulkCategories,
   categoryTone,
   deleteCategory,
   fetchCategories,
@@ -34,12 +35,17 @@ export default function CategoriesPage() {
   const [status, setStatus] = useState("all");
   const [parent, setParent] = useState("all");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
       setError("");
       const { items: next } = await fetchCategories("parent");
       setItems(next);
+      setSelected((list) =>
+        list.filter((id) => next.some((item) => item.id === id)),
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load categories");
     } finally {
@@ -99,13 +105,68 @@ export default function CategoriesPage() {
     });
   }, [items, query, status, parent]);
 
+  const allVisibleSelected =
+    filtered.length > 0 && filtered.every((item) => selected.includes(item.id));
+
+  function toggleOne(id: string) {
+    setSelected((list) =>
+      list.includes(id) ? list.filter((item) => item !== id) : [...list, id],
+    );
+  }
+
+  function toggleAllVisible() {
+    if (allVisibleSelected) {
+      const visible = new Set(filtered.map((item) => item.id));
+      setSelected((list) => list.filter((id) => !visible.has(id)));
+      return;
+    }
+    setSelected((list) => [
+      ...new Set([...list, ...filtered.map((item) => item.id)]),
+    ]);
+  }
+
   async function onDelete(id: string, name: string) {
     if (!window.confirm(`Delete category "${name}"?`)) return;
     try {
       await deleteCategory(id);
+      setSelected((list) => list.filter((item) => item !== id));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not delete category");
+    }
+  }
+
+  async function onStatus(id: string, nextStatus: "Active" | "Inactive") {
+    try {
+      setError("");
+      await bulkCategories(
+        [id],
+        nextStatus === "Active" ? "activate" : "deactivate",
+      );
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update category");
+    }
+  }
+
+  async function runBulk(action: "activate" | "deactivate" | "delete") {
+    if (!selected.length || busy) return;
+    const labels = {
+      activate: `Set ${selected.length} categor${selected.length === 1 ? "y" : "ies"} to Active?`,
+      deactivate: `Set ${selected.length} categor${selected.length === 1 ? "y" : "ies"} to Inactive?`,
+      delete: `Delete ${selected.length} categor${selected.length === 1 ? "y" : "ies"}? This cannot be undone.`,
+    };
+    if (!window.confirm(labels[action])) return;
+    try {
+      setBusy(true);
+      setError("");
+      await bulkCategories(selected, action);
+      setSelected([]);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update categories");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -214,14 +275,65 @@ export default function CategoriesPage() {
             </div>
           </section>
 
-          <section className="admin-card mt-4 hidden overflow-hidden lg:block">
+          {selected.length ? (
+            <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-fb-pink/30 bg-fb-pink-mist/70 px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm font-semibold text-fb-ink">
+                {selected.length} selected
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void runBulk("activate")}
+                  className="h-9 rounded-xl bg-emerald-600 px-3 text-xs font-bold tracking-wide text-white uppercase disabled:opacity-60"
+                >
+                  Set Active
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void runBulk("deactivate")}
+                  className="h-9 rounded-xl border border-fb-line bg-white px-3 text-xs font-bold tracking-wide text-fb-ink uppercase disabled:opacity-60"
+                >
+                  Set Inactive
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void runBulk("delete")}
+                  className="h-9 rounded-xl bg-rose-600 px-3 text-xs font-bold tracking-wide text-white uppercase disabled:opacity-60"
+                >
+                  Delete
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setSelected([])}
+                  className="h-9 rounded-xl px-3 text-xs font-bold tracking-wide text-fb-mute uppercase disabled:opacity-60"
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          <section className="admin-card mt-4 hidden overflow-visible lg:block">
             <table className="w-full table-fixed text-left text-sm">
               <thead className="bg-fb-cream/80 text-[11px] tracking-wide text-fb-mute uppercase">
                 <tr>
+                  <th className="w-10 px-3 py-3">
+                    <input
+                      type="checkbox"
+                      checked={allVisibleSelected}
+                      onChange={toggleAllVisible}
+                      aria-label="Select all visible categories"
+                      className="h-4 w-4 rounded border-fb-line accent-fb-pink"
+                    />
+                  </th>
                   <th className="px-3 py-3 font-semibold">Category</th>
-                  <th className="w-[18%] px-2 py-3 font-semibold">Parent</th>
-                  <th className="w-[12%] px-2 py-3 font-semibold">Subs</th>
-                  <th className="w-[14%] px-2 py-3 font-semibold">Status</th>
+                  <th className="w-[16%] px-2 py-3 font-semibold">Parent</th>
+                  <th className="w-[10%] px-2 py-3 font-semibold">Subs</th>
+                  <th className="w-[12%] px-2 py-3 font-semibold">Status</th>
                   <th className="w-[16%] px-2 py-3 font-semibold">Date</th>
                   <th className="w-12 px-2 py-3 text-right font-semibold">
                     <span className="sr-only">Actions</span>
@@ -231,19 +343,28 @@ export default function CategoriesPage() {
               <tbody>
                 {loading ? (
                   <tr>
-                    <td className="px-3 py-8 text-fb-mute" colSpan={6}>
+                    <td className="px-3 py-8 text-fb-mute" colSpan={7}>
                       Loading categories...
                     </td>
                   </tr>
                 ) : filtered.length === 0 ? (
                   <tr>
-                    <td className="px-3 py-8 text-fb-mute" colSpan={6}>
+                    <td className="px-3 py-8 text-fb-mute" colSpan={7}>
                       No categories yet. Add the first one.
                     </td>
                   </tr>
                 ) : (
                   filtered.map((item) => (
                     <tr key={item.id} className="border-t border-fb-line/80">
+                      <td className="px-3 py-3">
+                        <input
+                          type="checkbox"
+                          checked={selected.includes(item.id)}
+                          onChange={() => toggleOne(item.id)}
+                          aria-label={`Select ${item.name}`}
+                          className="h-4 w-4 rounded border-fb-line accent-fb-pink"
+                        />
+                      </td>
                       <td className="min-w-0 px-3 py-3">
                         <div className="flex min-w-0 items-center gap-2.5">
                           <span
@@ -285,7 +406,9 @@ export default function CategoriesPage() {
                         <CategoryActions
                           id={item.id}
                           name={item.name}
+                          status={item.status}
                           onDelete={onDelete}
+                          onStatus={onStatus}
                         />
                       </td>
                     </tr>
@@ -299,6 +422,13 @@ export default function CategoriesPage() {
             {filtered.map((item) => (
               <article key={item.id} className="admin-card p-4">
                 <div className="flex items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={selected.includes(item.id)}
+                    onChange={() => toggleOne(item.id)}
+                    aria-label={`Select ${item.name}`}
+                    className="mt-1 h-4 w-4 shrink-0 rounded border-fb-line accent-fb-pink"
+                  />
                   <span
                     className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-sm font-bold"
                     style={{ backgroundColor: categoryTone(item.name) }}
@@ -306,8 +436,20 @@ export default function CategoriesPage() {
                     {item.name.slice(0, 1)}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-fb-ink">{item.name}</p>
-                    <p className="text-xs text-fb-mute">/{item.slug}</p>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-fb-ink">{item.name}</p>
+                        <p className="text-xs text-fb-mute">/{item.slug}</p>
+                      </div>
+                      <span
+                        className={`inline-flex shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          statusStyles[item.status as keyof typeof statusStyles] ||
+                          statusStyles.Inactive
+                        }`}
+                      >
+                        {item.status}
+                      </span>
+                    </div>
                     <p className="mt-2 text-xs text-fb-mute">
                       Subcategories: {item.subcategories}
                     </p>
@@ -315,7 +457,9 @@ export default function CategoriesPage() {
                       <CategoryActions
                         id={item.id}
                         name={item.name}
+                        status={item.status}
                         onDelete={onDelete}
+                        onStatus={onStatus}
                       />
                     </div>
                   </div>

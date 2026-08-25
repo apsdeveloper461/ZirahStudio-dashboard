@@ -101,12 +101,17 @@ export default function ProductsPage() {
         !q ||
         product.name.toLowerCase().includes(q) ||
         (product.sku || "").toLowerCase().includes(q);
+      const ids = product.category_ids?.length
+        ? product.category_ids
+        : product.category_id
+          ? [product.category_id]
+          : [];
       const matchCategory =
         category === "all" ||
-        product.category_id === category ||
-        product.parent_category_slug ===
-          categories.find((item) => item.id === category)?.slug ||
-        product.category_slug === categories.find((item) => item.id === category)?.slug;
+        ids.includes(category) ||
+        ids.some(
+          (id) => categories.find((item) => item.id === id)?.parent_id === category,
+        );
       const matchStatus = status === "all" || product.status === status;
       const matchStock = stock === "all" || product.stock_status === stock;
       return matchQuery && matchCategory && matchStatus && matchStock;
@@ -316,9 +321,24 @@ export default function ProductsPage() {
                   <td className="px-3 py-3.5 text-fb-mute">{product.sku || "—"}</td>
                   <td className="px-3 py-3.5">
                     <p className="font-medium text-fb-ink">
-                      {product.parent_category_name || product.category_name || "—"}
+                      {product.category_links?.length
+                        ? product.category_links
+                            .filter((item) => !item.parent_id)
+                            .map((item) => item.name)
+                            .join(", ") ||
+                          product.parent_category_name ||
+                          product.category_name ||
+                          "—"
+                        : product.parent_category_name || product.category_name || "—"}
                     </p>
-                    {product.parent_category_name && product.category_name ? (
+                    {product.category_links?.some((item) => item.parent_id) ? (
+                      <p className="text-[12px] text-fb-mute">
+                        {product.category_links
+                          .filter((item) => item.parent_id)
+                          .map((item) => item.name)
+                          .join(", ")}
+                      </p>
+                    ) : product.parent_category_name && product.category_name ? (
                       <p className="text-[12px] text-fb-mute">{product.category_name}</p>
                     ) : null}
                   </td>

@@ -95,8 +95,8 @@ export default function AddProductPage({ productId }: { productId?: string }) {
   const [sku, setSku] = useState("");
   const [shortDesc, setShortDesc] = useState("");
   const [fullDesc, setFullDesc] = useState("");
-  const [parentCategory, setParentCategory] = useState("");
-  const [subCategory, setSubCategory] = useState("");
+  const [selectedParentIds, setSelectedParentIds] = useState<string[]>([]);
+  const [selectedSubIds, setSelectedSubIds] = useState<string[]>([]);
   const [productIdea, setProductIdea] = useState("");
   const [selectedBands, setSelectedBands] = useState<string[]>([]);
   const [selectedLetters, setSelectedLetters] = useState<string[]>([]);
@@ -134,7 +134,7 @@ export default function AddProductPage({ productId }: { productId?: string }) {
   const [newReviewComment, setNewReviewComment] = useState("");
   const [newReviewFiles, setNewReviewFiles] = useState<File[]>([]);
   const [addingReview, setAddingReview] = useState(false);
-  const [loadedCategoryId, setLoadedCategoryId] = useState("");
+  const [loadedCategoryIds, setLoadedCategoryIds] = useState<string[]>([]);
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [existingImages, setExistingImages] = useState<string[]>([]);
   const [videoFiles, setVideoFiles] = useState<File[]>([]);
@@ -150,10 +150,15 @@ export default function AddProductPage({ productId }: { productId?: string }) {
     () => categories.filter((item) => !item.parent_id),
     [categories],
   );
-  const subs = useMemo(
-    () => categories.filter((item) => item.parent_id === parentCategory),
-    [categories, parentCategory],
-  );
+  const parentName = parents
+    .filter((item) => selectedParentIds.includes(item.id))
+    .map((item) => item.name)
+    .join(", ");
+  const subName = categories
+    .filter((item) => selectedSubIds.includes(item.id))
+    .map((item) => item.name)
+    .join(", ");
+  const canFillWithAi = Boolean(name.trim() && selectedParentIds.length);
   const activeColors = useMemo(
     () => colors.filter((c) => selectedColors.includes(c.name)),
     [selectedColors],
@@ -171,11 +176,6 @@ export default function AddProductPage({ productId }: { productId?: string }) {
       ...videoFiles.map((file) => URL.createObjectURL(file)),
     ],
     [existingVideos, videoFiles],
-  );
-  const parentName = parents.find((item) => item.id === parentCategory)?.name || "";
-  const subName = subs.find((item) => item.id === subCategory)?.name || "";
-  const canFillWithAi = Boolean(
-    name.trim() && parentCategory && (!subs.length || subCategory),
   );
   const reviewCountNum = Math.floor(Number(reviewCount) || 0);
   const canGenerateReviews = reviewCountNum > 0;
@@ -203,17 +203,22 @@ export default function AddProductPage({ productId }: { productId?: string }) {
   }, []);
 
   useEffect(() => {
-    if (!loadedCategoryId || !categories.length) return;
-    const row = categories.find((item) => item.id === loadedCategoryId);
-    if (!row) return;
-    if (row.parent_id) {
-      setParentCategory(row.parent_id);
-      setSubCategory(row.id);
-    } else {
-      setParentCategory(row.id);
-      setSubCategory("");
+    if (!loadedCategoryIds.length || !categories.length) return;
+    const parentIds: string[] = [];
+    const subIds: string[] = [];
+    for (const id of loadedCategoryIds) {
+      const row = categories.find((item) => item.id === id);
+      if (!row) continue;
+      if (row.parent_id) {
+        if (!subIds.includes(row.id)) subIds.push(row.id);
+        if (!parentIds.includes(row.parent_id)) parentIds.push(row.parent_id);
+      } else if (!parentIds.includes(row.id)) {
+        parentIds.push(row.id);
+      }
     }
-  }, [loadedCategoryId, categories]);
+    setSelectedParentIds(parentIds);
+    setSelectedSubIds(subIds);
+  }, [loadedCategoryIds, categories]);
 
   useEffect(() => {
     if (!productId) return;
@@ -262,7 +267,13 @@ export default function AddProductPage({ productId }: { productId?: string }) {
         setExistingVideos(
           item.videos?.length ? item.videos : item.video_url ? [item.video_url] : [],
         );
-        setLoadedCategoryId(item.category_id || "");
+        setLoadedCategoryIds(
+          item.category_ids?.length
+            ? item.category_ids
+            : item.category_id
+              ? [item.category_id]
+              : [],
+        );
       })
       .catch((err) => {
         if (!cancelled) {
@@ -296,7 +307,7 @@ export default function AddProductPage({ productId }: { productId?: string }) {
 
   async function fillWithAi() {
     if (!canFillWithAi) {
-      setError("Select product name, category, and subcategory first");
+      setError("Select product name and at least one category first");
       return;
     }
     try {
@@ -412,8 +423,8 @@ export default function AddProductPage({ productId }: { productId?: string }) {
         setError("Product name is required");
         return;
       }
-      if (!parentCategory) {
-        setError("Pick a category");
+      if (!selectedParentIds.length) {
+        setError("Pick at least one category");
         return;
       }
       if (!regularPrice) {
@@ -439,7 +450,8 @@ export default function AddProductPage({ productId }: { productId?: string }) {
         sku: sku.trim() || null,
         short_description: shortDesc,
         description: fullDesc,
-        category_id: subCategory || parentCategory,
+        category_id: selectedSubIds[0] || selectedParentIds[0],
+        category_ids: [...new Set([...selectedParentIds, ...selectedSubIds])],
         image_url: images[0] || null,
         images,
         videos,
@@ -571,39 +583,72 @@ export default function AddProductPage({ productId }: { productId?: string }) {
                 className="h-11 w-full rounded-xl border border-fb-line px-3 text-sm outline-none focus:border-fb-pink"
               />
             </div>
-            <div>
-              <FieldLabel required>Category</FieldLabel>
-              <select
-                value={parentCategory}
-                onChange={(e) => {
-                  setParentCategory(e.target.value);
-                  setSubCategory("");
-                }}
-                className="h-11 w-full rounded-xl border border-fb-line bg-white px-3 text-sm outline-none"
-              >
-                <option value="">Select category</option>
-                {parents.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <FieldLabel>Subcategory</FieldLabel>
-              <select
-                value={subCategory}
-                onChange={(e) => setSubCategory(e.target.value)}
-                disabled={!subs.length}
-                className="h-11 w-full rounded-xl border border-fb-line bg-white px-3 text-sm outline-none disabled:bg-fb-cream"
-              >
-                <option value="">None</option>
-                {subs.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
+            <div className="sm:col-span-2">
+              <FieldLabel required>Categories & subcategories</FieldLabel>
+              <div className="mt-1 max-h-64 space-y-3 overflow-y-auto rounded-xl border border-fb-line p-3">
+                {parents.map((parent) => {
+                  const childSubs = categories.filter(
+                    (item) => item.parent_id === parent.id,
+                  );
+                  const parentOn = selectedParentIds.includes(parent.id);
+                  return (
+                    <div key={parent.id}>
+                      <label className="flex items-center gap-2 text-sm font-semibold text-fb-ink">
+                        <input
+                          type="checkbox"
+                          checked={parentOn}
+                          onChange={() => {
+                            if (parentOn) {
+                              const childIds = childSubs.map((item) => item.id);
+                              setSelectedParentIds((list) =>
+                                list.filter((id) => id !== parent.id),
+                              );
+                              setSelectedSubIds((list) =>
+                                list.filter((id) => !childIds.includes(id)),
+                              );
+                              return;
+                            }
+                            setSelectedParentIds((list) => [...list, parent.id]);
+                          }}
+                          className="h-4 w-4 rounded border-fb-line accent-fb-pink"
+                        />
+                        {parent.name}
+                      </label>
+                      {childSubs.length ? (
+                        <div className="mt-1.5 ml-6 flex flex-wrap gap-x-4 gap-y-1">
+                          {childSubs.map((sub) => (
+                            <label
+                              key={sub.id}
+                              className="flex items-center gap-1.5 text-[13px] text-fb-charcoal"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={selectedSubIds.includes(sub.id)}
+                                onChange={() => {
+                                  const on = selectedSubIds.includes(sub.id);
+                                  setSelectedSubIds((list) =>
+                                    on
+                                      ? list.filter((id) => id !== sub.id)
+                                      : [...list, sub.id],
+                                  );
+                                  if (!on && !selectedParentIds.includes(parent.id)) {
+                                    setSelectedParentIds((list) => [...list, parent.id]);
+                                  }
+                                }}
+                                className="h-3.5 w-3.5 rounded border-fb-line accent-fb-pink"
+                              />
+                              {sub.name}
+                            </label>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+              <p className="mt-1 text-[11px] text-fb-mute">
+                Tick every category and subcategory where this product should appear.
+              </p>
             </div>
           </div>
 
@@ -642,7 +687,7 @@ export default function AddProductPage({ productId }: { productId?: string }) {
             </div>
           ) : (
             <p className="mt-3 text-[11px] text-fb-mute">
-              Select name, category, and subcategory first. Then AI can fill the rest.
+              Select name and at least one category first. Then AI can fill the rest.
             </p>
           )}
           {aiNote ? (

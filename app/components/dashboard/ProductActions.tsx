@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 export function frontendProductUrl(slug: string) {
   const base =
     process.env.NEXT_PUBLIC_FRONTEND_URL?.replace(/\/$/, "") ||
-    "http://localhost:3001";
+    "http://localhost:3000";
   return `${base}/products/${slug}`;
 }
 
