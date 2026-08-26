@@ -486,7 +486,7 @@ export type ShopCustomer = {
 
 export type AdminNotification = {
   id: string
-  type: 'order' | 'customer' | 'user' | 'review' | 'coupon'
+  type: 'order' | 'customer' | 'user' | 'review' | 'coupon' | 'contact'
   title: string
   detail: string
   href: string
@@ -502,6 +502,7 @@ export function fetchAdminNotifications() {
       users: number
       coupons: number
       reviews: number
+      messages: number
     }
   }>('/api/notifications')
 }
@@ -686,4 +687,28 @@ export type AdminVisitors = {
 
 export function fetchAdminVisitors() {
   return request<AdminVisitors>('/api/visits')
+}
+
+export type AdminContactMessage = {
+  id: string
+  name: string
+  email: string
+  subject: string
+  subjectLabel: string
+  message: string
+  status: 'New' | 'Replied'
+  reply: string
+  repliedAt: string | null
+  createdAt: string
+}
+
+export function fetchContactMessages() {
+  return request<{ items: AdminContactMessage[] }>('/api/contact')
+}
+
+export function sendContactReply(id: string, reply: string) {
+  return request<{ item: AdminContactMessage; ok: boolean }>(`/api/contact/${id}/reply`, {
+    method: 'POST',
+    body: JSON.stringify({ reply }),
+  })
 }

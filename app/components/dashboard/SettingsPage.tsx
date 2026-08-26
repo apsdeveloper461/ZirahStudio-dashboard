@@ -152,8 +152,12 @@ export default function SettingsPage() {
   const [smsSender, setSmsSender] = useState("FEMALEBZ");
   const [smsProvider, setSmsProvider] = useState("None");
 
-  const [facebook, setFacebook] = useState("");
-  const [instagram, setInstagram] = useState("");
+  const [facebook, setFacebook] = useState(
+    "https://www.facebook.com/profile.php?id=61593338739253",
+  );
+  const [instagram, setInstagram] = useState(
+    "https://www.instagram.com/femalebazaar06/",
+  );
   const [tiktok, setTiktok] = useState("");
 
   const [metaTitle, setMetaTitle] = useState("FemaleBazaar | Innerwear for every you");

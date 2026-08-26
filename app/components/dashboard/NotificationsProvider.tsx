@@ -23,6 +23,7 @@ type Counts = {
   users: number;
   coupons: number;
   reviews: number;
+  messages: number;
 };
 
 type NotificationsContextValue = {
@@ -60,6 +61,7 @@ const emptyCounts: Counts = {
   users: 0,
   coupons: 0,
   reviews: 0,
+  messages: 0,
 };
 
 export function NotificationsProvider({ children }: { children: ReactNode }) {
@@ -116,6 +118,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       markType("user");
     } else if (pathname.startsWith("/coupons")) markType("coupon");
     else if (pathname.startsWith("/reviews")) markType("review");
+    else if (pathname.startsWith("/messages")) markType("contact");
   }, [pathname, items, markType]);
 
   const unseen = useMemo(
@@ -131,6 +134,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       if (item.type === "user") next.users += 1;
       if (item.type === "coupon") next.coupons += 1;
       if (item.type === "review") next.reviews += 1;
+      if (item.type === "contact") next.messages += 1;
     }
     return next;
   }, [unseen]);

@@ -170,6 +170,7 @@ export const navItems: NavItem[] = [
     ],
   },
   { label: "Reviews", href: "/reviews", icon: "reviews" },
+  { label: "Messages", href: "/messages", icon: "contact" },
   { label: "Sale / Discount", href: "/sales", icon: "sales" },
   {
     label: "Reports",

@@ -54,6 +54,7 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
     if (label === "Customers") return counts.customers;
     if (label === "Coupons") return counts.coupons;
     if (label === "Reviews") return counts.reviews;
+    if (label === "Messages") return counts.messages;
     if (label === "Website Users") return counts.users;
     return 0;
   }
