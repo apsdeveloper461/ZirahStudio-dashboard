@@ -83,6 +83,69 @@ function pickAllowed(values: unknown, allowed: readonly string[]) {
     .filter((item, index, list) => list.indexOf(item) === index);
 }
 
+function extractProductId(idea: string) {
+  const match = idea.match(/product\s*id\s*[:#.\-]?\s*([A-Za-z0-9_-]{3,32})/i);
+  return match?.[1] || "";
+}
+
+function extractMentionedColors(idea: string) {
+  const aliases: [RegExp, string][] = [
+    [/\bnavy\s*blue\b/i, "Navy Blue"],
+    [/\bnavy\b/i, "Navy Blue"],
+    [/\bmaroon\b/i, "Maroon"],
+    [/\bblack\b/i, "Black"],
+    [/\bpink\b/i, "Pink"],
+    [/\bskin\b|\bbeige\b|\bnude\b/i, "Skin"],
+    [/\bwhite\b/i, "White"],
+    [/\bpurple\b/i, "Purple"],
+    [/\bred\b/i, "Red"],
+    [/\bgrey\b|\bgray\b/i, "Grey"],
+    [/\bblue\b/i, "Navy Blue"],
+  ];
+  const found: string[] = [];
+  for (const [pattern, name] of aliases) {
+    if (pattern.test(idea) && !found.includes(name)) found.push(name);
+  }
+  return found;
+}
+
+function extractMentionedBands(idea: string) {
+  const found: string[] = [];
+  for (const band of ALLOWED_BANDS) {
+    if (new RegExp(`\\b${band}\\b`).test(idea) && !found.includes(band)) {
+      found.push(band);
+    }
+  }
+  return found;
+}
+
+function extractMentionedLetters(idea: string) {
+  const allowed = new Set<string>(ALLOWED_LETTERS);
+  const found: string[] = [];
+
+  function add(value: string) {
+    const letter = value.trim().toUpperCase();
+    if (allowed.has(letter) && !found.includes(letter)) found.push(letter);
+  }
+
+  const sizeList = idea.match(
+    /\b(?:sizes?|size)\s*[:\-]?\s*((?:XXS|XS|S|M|L|XL|XXL|A|B|C|D)(?:\s*[,/|&]\s*(?:XXS|XS|S|M|L|XL|XXL|A|B|C|D))+)/i,
+  );
+  if (sizeList?.[1]) {
+    for (const part of sizeList[1].split(/[,/|&\s]+/)) add(part);
+  }
+
+  for (const letter of ["XXL", "XL", "XS"]) {
+    if (new RegExp(`\\b${letter}\\b`, "i").test(idea)) add(letter);
+  }
+
+  for (const match of idea.matchAll(/\b(?:32|34|36|38|40|42)\s*([ABCD])\b/gi)) {
+    add(match[1]);
+  }
+
+  return found;
+}
+
 async function requireAdmin() {
   const supabase = await createClient();
   const {
@@ -132,12 +195,15 @@ ${idea
   ? `Seller's product idea (this is the source of truth — follow it closely):
 ${idea}
 
-Turn this idea into clear customer-facing copy. Keep the real product facts from the idea (padding, fabric, color, fit, who it is for). Do not invent a different product.`
+Turn this idea into clear customer-facing copy. Keep the real product facts from the idea (padding, fabric, color, fit, who it is for). Do not invent a different product.
+If the idea includes a Product ID, use that exact value as sku. Do not invent a different SKU.
+Colors: return ONLY colors named in the idea, from ${ALLOWED_COLORS.join(", ")}. Map Blue to Navy Blue. If no color is named, return [].
+Sizes: return ONLY sizes named in the idea. sizeBands from ${ALLOWED_BANDS.join(", ")}. sizeLetters from ${ALLOWED_LETTERS.join(", ")}. If no size is named, return [] for both. Do not add extra sizes or colors.`
   : "No extra product idea was given. Infer details only from the name, category, and subcategory."}
 
 Return this JSON shape:
 {
-  "sku": "short unique SKU like FB-XXXX-123",
+  "sku": "${idea ? "Product ID from the idea if present, otherwise a short unique SKU like FB-XXXX-123" : "short unique SKU like FB-XXXX-123"}",
   "shortDescription": "max 150 chars, benefit-led, includes product type",
   "description": "3 to 5 short paragraphs. Include what it is, who it is for, materials/fit/comfort, why buy from FemaleBazaar Pakistan, and care. No HTML.",
   "slug": "lowercase-seo-url-slug",
@@ -145,9 +211,9 @@ Return this JSON shape:
   "gender": "Female or Unisex",
   "care": ["4 to 6 short care lines that match THIS product fabric and category"],
   "returnPolicy": "7 Days Easy Return",
-  "sizeBands": ["32","34","36"] from only ${ALLOWED_BANDS.join(", ")},
-  "sizeLetters": ["A","B","C"] or clothing letters from only ${ALLOWED_LETTERS.join(", ")}. Pick the set that fits this product. Bras use number+letter cups. Apparel may use XS-XL only.",
-  "colors": pick 2 to 5 from only ${ALLOWED_COLORS.join(", ")},
+  "sizeBands": ${idea ? "only number sizes named in the idea, or []" : `["32","34","36"] from only ${ALLOWED_BANDS.join(", ")}`},
+  "sizeLetters": ${idea ? "only letter sizes named in the idea, or []" : `["A","B","C"] or clothing letters from only ${ALLOWED_LETTERS.join(", ")}. Pick the set that fits this product. Bras use number+letter cups. Apparel may use XS-XL only.`},
+  "colors": ${idea ? "only colors named in the idea, or []" : `pick 2 to 5 from only ${ALLOWED_COLORS.join(", ")}`},
   "metaTitle": "max 60 chars. Product name + useful keyword + FemaleBazaar",
   "metaDescription": "max 160 chars. Click-worthy, includes Pakistan online buy intent and a benefit",
   "metaKeywords": "8 to 14 comma-separated keywords, Pakistan + category + product terms"
@@ -159,7 +225,8 @@ Rules:
 - All text must be English only.
 - care must match this product. Silk/satin: dry clean or hand wash cold. Cotton: gentle wash. Bras/lingerie/lace: hand wash, no bleach, air dry. Kitchen/gadgets: wipe clean. Do not use generic care for every product.
 - returnPolicy must be one of: ${RETURN_POLICIES.join(" | ")}
-- Prefer 7 Days Easy Return unless the product should not be returned.`,
+- Prefer 7 Days Easy Return unless the product should not be returned.
+${idea ? "- Never add extra colors or sizes that are not written in the product idea." : ""}`,
     });
 
     const slug = slugify(data.slug || name) || slugify(name);
@@ -170,8 +237,13 @@ Rules:
       ? (data.returnPolicy as (typeof RETURN_POLICIES)[number])
       : "7 Days Easy Return";
 
+    const productId = extractProductId(idea);
+    const mentionedColors = extractMentionedColors(idea);
+    const mentionedBands = extractMentionedBands(idea);
+    const mentionedLetters = extractMentionedLetters(idea);
+
     return NextResponse.json({
-      sku: (data.sku || `FB-${Date.now().toString().slice(-6)}`).slice(0, 32),
+      sku: (productId || data.sku || `FB-${Date.now().toString().slice(-6)}`).slice(0, 32),
       shortDescription: clip(data.shortDescription || "", 150),
       description: (data.description || "").trim(),
       slug,
@@ -179,9 +251,13 @@ Rules:
       gender,
       care: asCareLines(data.care),
       returnPolicy,
-      sizeBands: pickAllowed(data.sizeBands, ALLOWED_BANDS),
-      sizeLetters: pickAllowed(data.sizeLetters, ALLOWED_LETTERS),
-      colors: pickAllowed(data.colors, ALLOWED_COLORS),
+      sizeBands: idea
+        ? mentionedBands
+        : pickAllowed(data.sizeBands, ALLOWED_BANDS),
+      sizeLetters: idea
+        ? mentionedLetters
+        : pickAllowed(data.sizeLetters, ALLOWED_LETTERS),
+      colors: idea ? mentionedColors : pickAllowed(data.colors, ALLOWED_COLORS),
       metaTitle: clip(data.metaTitle || `${name} | FemaleBazaar`, 60),
       metaDescription: clip(data.metaDescription || "", 160),
       metaKeywords: (data.metaKeywords || "").trim(),

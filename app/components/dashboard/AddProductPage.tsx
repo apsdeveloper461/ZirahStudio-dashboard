@@ -372,9 +372,9 @@ export default function AddProductPage({ productId }: { productId?: string }) {
       if (body.gender) setGender(body.gender);
       if (body.care) setCare(body.care);
       if (body.returnPolicy) setReturnPolicy(body.returnPolicy);
-      if (body.sizeBands?.length) setSelectedBands(body.sizeBands);
-      if (body.sizeLetters?.length) setSelectedLetters(body.sizeLetters);
-      if (body.colors?.length) setSelectedColors(body.colors);
+      setSelectedBands(Array.isArray(body.sizeBands) ? body.sizeBands : []);
+      setSelectedLetters(Array.isArray(body.sizeLetters) ? body.sizeLetters : []);
+      setSelectedColors(Array.isArray(body.colors) ? body.colors : []);
       if (body.metaTitle) setMetaTitle(body.metaTitle);
       if (body.metaDescription) setMetaDesc(body.metaDescription);
       if (body.metaKeywords) setKeywords(body.metaKeywords);
@@ -809,7 +809,7 @@ export default function AddProductPage({ productId }: { productId?: string }) {
               className="w-full rounded-xl border border-fb-line px-3 py-2.5 text-sm outline-none focus:border-fb-pink"
             />
             <p className="mt-1 text-[11px] text-fb-mute">
-              AI uses this as the source. Example: non-padded pink net lace bridal bra, underwired, light support.
+              AI uses this as the source. Product ID becomes the SKU. Only colors and sizes written here are selected.
             </p>
           </div>
 
@@ -820,7 +820,7 @@ export default function AddProductPage({ productId }: { productId?: string }) {
                   Fill other fields with AI
                 </p>
                 <p className="text-[11px] text-fb-mute">
-                  Uses your product idea to fill description, sizes, colors, material, care, and SEO
+                  Uses your product idea to fill description, SKU, listed sizes/colors, material, care, and SEO
                 </p>
               </div>
               <button
