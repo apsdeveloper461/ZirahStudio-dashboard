@@ -333,6 +333,7 @@ export default function CategoriesPage() {
                   <th className="px-3 py-3 font-semibold">Category</th>
                   <th className="w-[16%] px-2 py-3 font-semibold">Parent</th>
                   <th className="w-[10%] px-2 py-3 font-semibold">Subs</th>
+                  <th className="w-[12%] px-2 py-3 font-semibold">Products</th>
                   <th className="w-[12%] px-2 py-3 font-semibold">Status</th>
                   <th className="w-[16%] px-2 py-3 font-semibold">Date</th>
                   <th className="w-12 px-2 py-3 text-right font-semibold">
@@ -343,13 +344,13 @@ export default function CategoriesPage() {
               <tbody>
                 {loading ? (
                   <tr>
-                    <td className="px-3 py-8 text-fb-mute" colSpan={7}>
+                    <td className="px-3 py-8 text-fb-mute" colSpan={8}>
                       Loading categories...
                     </td>
                   </tr>
                 ) : filtered.length === 0 ? (
                   <tr>
-                    <td className="px-3 py-8 text-fb-mute" colSpan={7}>
+                    <td className="px-3 py-8 text-fb-mute" colSpan={8}>
                       No categories yet. Add the first one.
                     </td>
                   </tr>
@@ -388,6 +389,9 @@ export default function CategoriesPage() {
                       </td>
                       <td className="px-2 py-3 font-medium text-fb-ink">
                         {item.subcategories}
+                      </td>
+                      <td className="px-2 py-3 font-medium text-fb-ink">
+                        {item.product_count ?? 0}
                       </td>
                       <td className="px-2 py-3">
                         <span
@@ -451,7 +455,8 @@ export default function CategoriesPage() {
                       </span>
                     </div>
                     <p className="mt-2 text-xs text-fb-mute">
-                      Subcategories: {item.subcategories}
+                      Subcategories: {item.subcategories} · Products:{" "}
+                      {item.product_count ?? 0}
                     </p>
                     <div className="mt-3">
                       <CategoryActions

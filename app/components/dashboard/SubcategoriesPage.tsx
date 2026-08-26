@@ -388,9 +388,10 @@ export default function SubcategoriesPage() {
                 />
               </th>
               <th className="px-3 py-3 font-semibold">Subcategory</th>
-              <th className="w-[20%] px-2 py-3 font-semibold">Parent</th>
+              <th className="w-[18%] px-2 py-3 font-semibold">Parent</th>
+              <th className="w-[12%] px-2 py-3 font-semibold">Products</th>
               <th className="w-[12%] px-2 py-3 font-semibold">Status</th>
-              <th className="w-[18%] px-2 py-3 font-semibold">Date</th>
+              <th className="w-[16%] px-2 py-3 font-semibold">Date</th>
               <th className="w-12 px-2 py-3 text-right font-semibold">
                 <span className="sr-only">Actions</span>
               </th>
@@ -399,13 +400,13 @@ export default function SubcategoriesPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td className="px-3 py-8 text-fb-mute" colSpan={6}>
+                <td className="px-3 py-8 text-fb-mute" colSpan={7}>
                   Loading subcategories...
                 </td>
               </tr>
             ) : grouped.length === 0 ? (
               <tr>
-                <td className="px-3 py-8 text-fb-mute" colSpan={6}>
+                <td className="px-3 py-8 text-fb-mute" colSpan={7}>
                   No subcategories yet. Add one under a parent category.
                 </td>
               </tr>
@@ -428,7 +429,7 @@ export default function SubcategoriesPage() {
                           className="h-4 w-4 rounded border-fb-line accent-fb-pink"
                         />
                       </td>
-                      <td className="px-2 py-2.5" colSpan={5}>
+                      <td className="px-2 py-2.5" colSpan={6}>
                         <button
                           type="button"
                           onClick={() => toggleGroup(group.id)}
@@ -454,7 +455,12 @@ export default function SubcategoriesPage() {
                             </span>
                             <span className="block text-[11px] text-fb-mute">
                               {group.items.length} subcategor
-                              {group.items.length === 1 ? "y" : "ies"}
+                              {group.items.length === 1 ? "y" : "ies"} ·{" "}
+                              {group.items.reduce(
+                                (sum, item) => sum + (item.product_count ?? 0),
+                                0,
+                              )}{" "}
+                              products
                             </span>
                           </span>
                         </button>
@@ -494,6 +500,9 @@ export default function SubcategoriesPage() {
                             </td>
                             <td className="truncate px-2 py-3 text-fb-mute">
                               {item.parent_name}
+                            </td>
+                            <td className="px-2 py-3 font-medium text-fb-ink">
+                              {item.product_count ?? 0}
                             </td>
                             <td className="px-2 py-3">
                               <span
@@ -565,7 +574,12 @@ export default function SubcategoriesPage() {
                     </span>
                     <span className="block text-[11px] text-fb-mute">
                       {group.items.length} subcategor
-                      {group.items.length === 1 ? "y" : "ies"}
+                      {group.items.length === 1 ? "y" : "ies"} ·{" "}
+                      {group.items.reduce(
+                        (sum, item) => sum + (item.product_count ?? 0),
+                        0,
+                      )}{" "}
+                      products
                     </span>
                   </span>
                 </button>
@@ -588,6 +602,9 @@ export default function SubcategoriesPage() {
                           <div className="min-w-0">
                             <p className="font-semibold text-fb-ink">{item.name}</p>
                             <p className="text-xs text-fb-mute">/{item.slug}</p>
+                            <p className="mt-1 text-xs text-fb-mute">
+                              Products: {item.product_count ?? 0}
+                            </p>
                           </div>
                           <span
                             className={`inline-flex shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${

@@ -16,6 +16,7 @@ export type Category = {
   sort_order: number
   created_at: string
   subcategories: number
+  product_count: number
 }
 
 export type CategoryPayload = {
