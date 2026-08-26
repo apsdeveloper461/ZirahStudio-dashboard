@@ -344,12 +344,12 @@ export default function SettingsPage() {
                 <div className="rounded-lg border border-dashed border-[#d1d5db] p-4">
                   <p className="text-[13px] font-semibold text-fb-ink">Favicon</p>
                   <div className="mt-3 flex items-center gap-3">
-                    <span className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-lg bg-[#f3f4f6] text-xs font-bold text-fb-pink">
+                    <span className="relative flex h-14 w-14 items-center justify-center overflow-hidden rounded-lg bg-[#f3f4f6]">
                       {favicon ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={favicon} alt="Favicon" className="h-full w-full object-cover" />
                       ) : (
-                        "FB"
+                        <Image src="/femalebazaar-favicon.png" alt="Favicon" fill className="object-cover" sizes="56px" />
                       )}
                     </span>
                     <label className="admin-btn h-9 cursor-pointer">
