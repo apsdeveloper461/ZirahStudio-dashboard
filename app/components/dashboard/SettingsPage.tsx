@@ -640,7 +640,9 @@ export default function SettingsPage() {
                 <input className={inputClass()} value={smtpPort} onChange={(e) => setSmtpPort(e.target.value)} />
               </Field>
             </div>
-            <p className="mt-2 text-[12px] text-fb-mute">SMTP password is not saved here. Keep it in server env.</p>
+            <p className="mt-2 text-[12px] text-fb-mute">
+              SMTP password stays on the server env. For Gmail use smtp.gmail.com and port 465.
+            </p>
             <SaveButton
               onClick={() =>
                 void persist("Email settings", {
