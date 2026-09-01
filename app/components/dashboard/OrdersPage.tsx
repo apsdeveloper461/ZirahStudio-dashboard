@@ -215,6 +215,19 @@ function IconMore() {
   );
 }
 
+function IconCopy() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <rect x="9" y="9" width="11" height="11" rx="2" stroke="currentColor" strokeWidth="1.7" />
+      <path
+        d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"
+        stroke="currentColor"
+        strokeWidth="1.7"
+      />
+    </svg>
+  );
+}
+
 function IconClose() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
@@ -430,6 +443,20 @@ export default function OrdersPage() {
       }
     }
     setToast(`Tracking saved for #${order.id}`);
+  }
+
+  async function copyText(value: string, label: string) {
+    const text = value.trim();
+    if (!text) {
+      setToast(`No ${label.toLowerCase()} to copy`);
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      setToast(`${label} copied`);
+    } catch {
+      setToast("Could not copy");
+    }
   }
 
   function exportOrders() {
@@ -963,9 +990,33 @@ export default function OrdersPage() {
 
             <div className="scrollbar-thin flex-1 overflow-y-auto px-5 py-4">
               <section>
-                <h3 className="text-[12px] font-semibold tracking-wide text-fb-mute uppercase">
-                  Customer
-                </h3>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-[12px] font-semibold tracking-wide text-fb-mute uppercase">
+                    Customer
+                  </h3>
+                  {!editing ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void copyText(
+                          [
+                            selected.customer,
+                            selected.phone,
+                            selected.email,
+                            [selected.address, selected.city].filter(Boolean).join(", "),
+                          ]
+                            .filter(Boolean)
+                            .join("\n"),
+                          "Customer details",
+                        )
+                      }
+                      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-fb-pink hover:bg-fb-pink-wash"
+                    >
+                      <IconCopy />
+                      Copy all
+                    </button>
+                  ) : null}
+                </div>
                 {editing && draft ? (
                   <div className="mt-3 grid gap-2">
                     <input
@@ -1007,14 +1058,41 @@ export default function OrdersPage() {
                   </div>
                 ) : (
                   <>
-                    <p className="mt-2 text-sm font-semibold text-fb-ink">
-                      {selected.customer}
-                    </p>
-                    <p className="text-[13px] text-fb-mute">{selected.phone}</p>
-                    <p className="text-[13px] text-fb-mute">{selected.email}</p>
-                    <p className="mt-1 text-[13px] text-fb-charcoal">
-                      {selected.address}, {selected.city}
-                    </p>
+                    {[
+                      { label: "Name", value: selected.customer, strong: true },
+                      { label: "Phone", value: selected.phone },
+                      { label: "Email", value: selected.email },
+                      {
+                        label: "Address",
+                        value: [selected.address, selected.city].filter(Boolean).join(", "),
+                      },
+                    ].map((row) => (
+                      <div
+                        key={row.label}
+                        className="mt-2 flex items-start justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-[11px] text-fb-mute">{row.label}</p>
+                          <p
+                            className={`break-words text-[13px] ${
+                              row.strong
+                                ? "font-semibold text-fb-ink"
+                                : "text-fb-charcoal"
+                            }`}
+                          >
+                            {row.value || "—"}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          aria-label={`Copy ${row.label}`}
+                          onClick={() => void copyText(row.value, row.label)}
+                          className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-fb-mute hover:bg-fb-pink-wash hover:text-fb-pink"
+                        >
+                          <IconCopy />
+                        </button>
+                      </div>
+                    ))}
                   </>
                 )}
               </section>
