@@ -360,7 +360,7 @@ export function updatePaymentSettings(payload: Partial<PaymentSettings>) {
 }
 
 export function fetchStoreSettings() {
-  return request<{ item: StoreSettings }>('/api/settings')
+  return request<{ item: StoreSettings }>('/api/settings', { cache: 'no-store' })
 }
 
 export function updateStoreSettings(payload: Partial<StoreSettings>) {
