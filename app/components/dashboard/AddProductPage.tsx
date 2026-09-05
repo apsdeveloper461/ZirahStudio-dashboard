@@ -148,7 +148,9 @@ export default function AddProductPage({ productId }: { productId?: string }) {
   const [aiReviewFilling, setAiReviewFilling] = useState(false);
   const [aiSocialFilling, setAiSocialFilling] = useState(false);
   const [socialCopied, setSocialCopied] = useState(false);
+  const [adsCopied, setAdsCopied] = useState(false);
   const [socialContent, setSocialContent] = useState("");
+  const [adsContent, setAdsContent] = useState("");
   const [aiNote, setAiNote] = useState("");
   const [loading, setLoading] = useState(editing);
   const [error, setError] = useState("");
@@ -278,6 +280,7 @@ export default function AddProductPage({ productId }: { productId?: string }) {
         setViewingCount(String(item.viewing_count ?? 15));
         setFakeReviews(item.fake_reviews || []);
         setSocialContent(item.social_content || "");
+        setAdsContent(item.ads_content || "");
         setExistingImages(
           item.images.length ? item.images : item.image_url ? [item.image_url] : [],
         );
@@ -483,16 +486,19 @@ export default function AddProductPage({ productId }: { productId?: string }) {
           material: material.trim(),
           price: regularPrice,
           salePrice: salePrice,
+          images: existingImages,
         }),
       });
       const body = (await res.json().catch(() => ({}))) as {
         error?: string;
         content?: string;
+        adsContent?: string;
       };
       if (!res.ok) {
         throw new Error(body.error || "Could not generate social content");
       }
       if (body.content) setSocialContent(body.content);
+      if (body.adsContent) setAdsContent(body.adsContent);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Could not generate social content",
@@ -502,12 +508,15 @@ export default function AddProductPage({ productId }: { productId?: string }) {
     }
   }
 
-  async function copySocialContent() {
-    if (!socialContent.trim()) return;
+  async function copyText(
+    text: string,
+    setCopied: (value: boolean) => void,
+  ) {
+    if (!text.trim()) return;
     try {
-      await navigator.clipboard.writeText(socialContent);
-      setSocialCopied(true);
-      window.setTimeout(() => setSocialCopied(false), 1800);
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
     } catch {
       setError("Could not copy. Select the text and copy it yourself.");
     }
@@ -627,6 +636,7 @@ export default function AddProductPage({ productId }: { productId?: string }) {
         viewing_count: Number(viewingCount || 0),
         fake_reviews: fakeReviews,
         social_content: socialContent.trim() || null,
+        ads_content: adsContent.trim() || null,
         meta_title: metaTitle,
         meta_description: metaDesc,
         meta_keywords: keywords,
@@ -1593,8 +1603,9 @@ export default function AddProductPage({ productId }: { productId?: string }) {
               Content for social media
             </h2>
             <p className="mt-1 text-xs text-fb-mute">
-              AI writes a Facebook and Instagram post: pretty lines, hashtags, and
-              the product buy link. Copy and paste it on your page.
+              AI writes a pretty Facebook and Instagram post with emojis,
+              hashtags, and the buy link. If the product is on sale, the sale
+              is included. Copy and paste it on your page.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -1609,7 +1620,7 @@ export default function AddProductPage({ productId }: { productId?: string }) {
             <button
               type="button"
               disabled={!socialContent.trim()}
-              onClick={() => void copySocialContent()}
+              onClick={() => void copyText(socialContent, setSocialCopied)}
               className="h-9 rounded-lg border border-fb-line px-3 text-[11px] font-semibold text-fb-charcoal disabled:opacity-60"
             >
               {socialCopied ? "Copied" : "Copy"}
@@ -1621,6 +1632,33 @@ export default function AddProductPage({ productId }: { productId?: string }) {
           onChange={(e) => setSocialContent(e.target.value)}
           rows={12}
           placeholder="Generate a post, then paste it on Facebook or Instagram."
+          className="mt-3 w-full rounded-xl border border-fb-line px-3 py-2.5 text-sm outline-none focus:border-fb-pink"
+        />
+
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h2 className="text-sm font-semibold text-fb-ink sm:text-base">
+              Text for ads
+            </h2>
+            <p className="mt-1 text-xs text-fb-mute">
+              Ready Facebook / Instagram ad copy with headings, sale price, and
+              which product photos to use. Same Generate button fills this too.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={!adsContent.trim()}
+            onClick={() => void copyText(adsContent, setAdsCopied)}
+            className="h-9 rounded-lg border border-fb-line px-3 text-[11px] font-semibold text-fb-charcoal disabled:opacity-60"
+          >
+            {adsCopied ? "Copied" : "Copy"}
+          </button>
+        </div>
+        <textarea
+          value={adsContent}
+          onChange={(e) => setAdsContent(e.target.value)}
+          rows={16}
+          placeholder="Generate ads text with headings, sale, and image tips."
           className="mt-3 w-full rounded-xl border border-fb-line px-3 py-2.5 text-sm outline-none focus:border-fb-pink"
         />
       </section>

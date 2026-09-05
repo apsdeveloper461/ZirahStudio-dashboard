@@ -166,6 +166,7 @@ export type Product = {
   pack_qty: number | null
   pack_display: 'unit' | 'pack' | null
   social_content?: string
+  ads_content?: string
   colors: ProductColor[]
   features: string[]
   highlights: string[]
@@ -224,6 +225,7 @@ export type ProductPayload = {
   pack_qty?: number | null
   pack_display?: 'unit' | 'pack' | null
   social_content?: string | null
+  ads_content?: string | null
   colors?: ProductColor[]
   features?: string[]
   highlights?: string[]
