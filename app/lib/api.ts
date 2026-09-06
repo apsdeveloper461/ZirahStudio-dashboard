@@ -167,6 +167,7 @@ export type Product = {
   pack_display: 'unit' | 'pack' | null
   social_content?: string
   ads_content?: string
+  dropship_url?: string
   colors: ProductColor[]
   features: string[]
   highlights: string[]
@@ -226,6 +227,7 @@ export type ProductPayload = {
   pack_display?: 'unit' | 'pack' | null
   social_content?: string | null
   ads_content?: string | null
+  dropship_url?: string | null
   colors?: ProductColor[]
   features?: string[]
   highlights?: string[]
@@ -250,11 +252,11 @@ export type ProductPayload = {
 }
 
 export function fetchProducts() {
-  return request<{ items: Product[] }>('/api/products')
+  return request<{ items: Product[] }>('/api/products?admin=1')
 }
 
 export function fetchProduct(id: string) {
-  return request<{ item: Product }>(`/api/products/${id}`)
+  return request<{ item: Product }>(`/api/products/${id}?admin=1`)
 }
 
 export function createProduct(payload: ProductPayload) {
@@ -381,6 +383,7 @@ export type AdminOrderItem = {
   color: string
   price: number
   qty: number
+  dropshipUrl?: string
 }
 
 export type AdminOrder = {

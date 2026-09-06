@@ -47,6 +47,12 @@ function pkr(value: number) {
   return `Rs. ${value.toLocaleString("en-PK")}`;
 }
 
+function asHref(url: string) {
+  const text = url.trim();
+  if (!text) return "";
+  return /^https?:\/\//i.test(text) ? text : `https://${text}`;
+}
+
 function escapeHtml(value: string) {
   return value
     .replace(/&/g, "&amp;")
@@ -285,6 +291,7 @@ function mapAdminOrder(row: AdminOrder): Order {
       qty: item.qty,
       tone: categoryTone(item.name),
       image: item.image,
+      dropshipUrl: item.dropshipUrl || "",
     })),
     shipping: row.shipping,
     discount: row.discount,
@@ -1226,6 +1233,28 @@ export default function OrdersPage() {
                             <p className="mt-0.5 text-[12px] text-fb-charcoal">
                               {pkr(item.price)} × {item.qty}
                             </p>
+                            {item.dropshipUrl ? (
+                              <div className="mt-1.5 flex items-center gap-1">
+                                <a
+                                  href={asHref(item.dropshipUrl)}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="min-w-0 truncate text-[12px] font-semibold text-fb-pink hover:underline"
+                                >
+                                  Dropship link
+                                </a>
+                                <button
+                                  type="button"
+                                  aria-label="Copy dropship link"
+                                  onClick={() =>
+                                    void copyText(asHref(item.dropshipUrl || ""), "Dropship link")
+                                  }
+                                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-fb-mute hover:bg-fb-pink-wash hover:text-fb-pink"
+                                >
+                                  <IconCopy />
+                                </button>
+                              </div>
+                            ) : null}
                           </>
                         )}
                       </div>

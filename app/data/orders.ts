@@ -23,6 +23,7 @@ export type OrderItem = {
   qty: number;
   tone: string;
   image?: string;
+  dropshipUrl?: string;
 };
 
 export type Order = {

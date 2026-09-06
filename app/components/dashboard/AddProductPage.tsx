@@ -92,6 +92,7 @@ export default function AddProductPage({ productId }: { productId?: string }) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [name, setName] = useState("");
   const [sku, setSku] = useState("");
+  const [dropshipUrl, setDropshipUrl] = useState("");
   const [shortDesc, setShortDesc] = useState("");
   const [fullDesc, setFullDesc] = useState("");
   const [selectedParentIds, setSelectedParentIds] = useState<string[]>([]);
@@ -243,6 +244,7 @@ export default function AddProductPage({ productId }: { productId?: string }) {
         if (cancelled) return;
         setName(item.name);
         setSku(item.sku || "");
+        setDropshipUrl(item.dropship_url || "");
         setShortDesc(item.short_description);
         setFullDesc(item.description);
         setSelectedBands(item.size_bands?.length ? item.size_bands : item.sizes.filter((s) => /^\d+$/.test(s)));
@@ -601,6 +603,7 @@ export default function AddProductPage({ productId }: { productId?: string }) {
         name: name.trim(),
         slug,
         sku: sku.trim() || null,
+        dropship_url: dropshipUrl.trim() || null,
         short_description: shortDesc,
         description: fullDesc,
         category_id: selectedSubIds[0] || selectedParentIds[0],
@@ -739,6 +742,19 @@ export default function AddProductPage({ productId }: { productId?: string }) {
                 onChange={(e) => setSku(e.target.value)}
                 className="h-11 w-full rounded-xl border border-fb-line px-3 text-sm outline-none focus:border-fb-pink"
               />
+            </div>
+            <div className="sm:col-span-2">
+              <FieldLabel>Dropshipping website product link</FieldLabel>
+              <input
+                value={dropshipUrl}
+                onChange={(e) => setDropshipUrl(e.target.value)}
+                placeholder="https://supplier-site.com/product/..."
+                className="h-11 w-full rounded-xl border border-fb-line px-3 text-sm outline-none focus:border-fb-pink"
+              />
+              <p className="mt-1 text-[11px] text-fb-mute">
+                Only admin can see this. Shoppers never see it. When an order
+                comes, you can open or copy this link.
+              </p>
             </div>
             <div className="sm:col-span-2">
               <FieldLabel required>Categories & subcategories</FieldLabel>
