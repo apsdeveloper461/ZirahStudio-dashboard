@@ -13,11 +13,13 @@ export default function ProductActions({
   id,
   name,
   slug,
+  onPreview,
   onDelete,
 }: {
   id: string;
   name: string;
   slug: string;
+  onPreview: () => void;
   onDelete: (id: string, name: string) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -30,7 +32,7 @@ export default function ProductActions({
     const button = buttonRef.current;
     if (!button) return;
     const rect = button.getBoundingClientRect();
-    const width = 160;
+    const width = 168;
     const left = Math.min(
       Math.max(8, rect.right - width),
       window.innerWidth - width - 8,
@@ -97,8 +99,19 @@ export default function ProductActions({
               id={menuId}
               role="menu"
               style={{ top: pos.top, left: pos.left }}
-              className="fixed z-[80] min-w-[160px] rounded-xl border border-fb-line bg-white py-1 shadow-[0_12px_30px_rgba(17,24,39,0.16)]"
+              className="fixed z-[80] min-w-[168px] rounded-xl border border-fb-line bg-white py-1 shadow-[0_12px_30px_rgba(17,24,39,0.16)]"
             >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  onPreview();
+                }}
+                className="block w-full px-3 py-2 text-left text-[13px] font-medium text-fb-ink hover:bg-fb-pink-wash hover:text-fb-pink"
+              >
+                Admin preview
+              </button>
               <Link
                 href={`/products/${id}/edit`}
                 role="menuitem"

@@ -1657,8 +1657,9 @@ export default function AddProductPage({ productId }: { productId?: string }) {
               Text for ads
             </h2>
             <p className="mt-1 text-xs text-fb-mute">
-              Ready Facebook / Instagram ad copy with headings, sale price, and
-              which product photos to use. Same Generate button fills this too.
+              4 headlines, 4 primary texts, and 4 descriptions. If the product is
+              on sale, it writes a bumper offer with the product name and price.
+              Pick one of each for Facebook / Instagram ads.
             </p>
           </div>
           <button
@@ -1673,8 +1674,8 @@ export default function AddProductPage({ productId }: { productId?: string }) {
         <textarea
           value={adsContent}
           onChange={(e) => setAdsContent(e.target.value)}
-          rows={16}
-          placeholder="Generate ads text with headings, sale, and image tips."
+          rows={22}
+          placeholder="Generate ads: 4 headlines, 4 primary texts, 4 descriptions."
           className="mt-3 w-full rounded-xl border border-fb-line px-3 py-2.5 text-sm outline-none focus:border-fb-pink"
         />
       </section>

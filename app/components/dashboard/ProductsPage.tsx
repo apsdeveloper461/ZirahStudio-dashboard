@@ -13,6 +13,7 @@ import {
 } from "@/app/lib/api";
 import ProductActions from "./ProductActions";
 import ProductImportPanel from "./ProductImportPanel";
+import ProductPreviewModal from "./ProductPreviewModal";
 
 const stockStyles: Record<string, string> = {
   "In Stock": "text-fb-ink",
@@ -40,6 +41,7 @@ export default function ProductsPage() {
   const [status, setStatus] = useState("all");
   const [stock, setStock] = useState("all");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [preview, setPreview] = useState<Product | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -378,6 +380,7 @@ export default function ProductsPage() {
                       id={product.id}
                       name={product.name}
                       slug={product.slug}
+                      onPreview={() => setPreview(product)}
                       onDelete={onDelete}
                     />
                   </td>
@@ -416,6 +419,7 @@ export default function ProductsPage() {
                     id={product.id}
                     name={product.name}
                     slug={product.slug}
+                    onPreview={() => setPreview(product)}
                     onDelete={onDelete}
                   />
                 </div>
@@ -439,6 +443,10 @@ export default function ProductsPage() {
       <p className="mt-4 text-[13px] text-fb-mute">
         Showing {filtered.length} of {items.length} products
       </p>
+
+      {preview ? (
+        <ProductPreviewModal product={preview} onClose={() => setPreview(null)} />
+      ) : null}
     </main>
   );
 }

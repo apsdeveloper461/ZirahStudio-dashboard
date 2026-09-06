@@ -11,10 +11,9 @@ type AiSocialFill = {
   hashtags?: string[];
   altText?: string;
   firstComment?: string;
-  adsHeadline?: string;
-  adsWhy?: string[];
-  adsWho?: string[];
-  adsImageTips?: string[];
+  adsHeadlines?: string[];
+  adsPrimary?: string[];
+  adsDescriptions?: string[];
 };
 
 const SHOP_URL = "https://www.femalebazaar.com";
@@ -36,6 +35,46 @@ function asLines(value: unknown, max = 6) {
     .map((item) => String(item || "").replace(/\s+/g, " ").trim())
     .filter(Boolean)
     .slice(0, max);
+}
+
+function asRichLines(value: unknown, max = 4) {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) =>
+      String(item || "")
+        .replace(/\r\n/g, "\n")
+        .replace(/[ \t]+\n/g, "\n")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim(),
+    )
+    .filter(Boolean)
+    .slice(0, max);
+}
+
+function clip(value: string, max: number) {
+  const text = value.replace(/\s+/g, " ").trim();
+  if (text.length <= max) return text;
+  return `${text.slice(0, Math.max(0, max - 1)).trim()}…`;
+}
+
+function padList(values: string[], fallback: string[]) {
+  const next = [...values];
+  for (const item of fallback) {
+    if (next.length >= 4) break;
+    if (!next.includes(item)) next.push(item);
+  }
+  return next.slice(0, 4);
+}
+
+function numbered(values: string[]) {
+  return values.flatMap((item, index) => {
+    const body = item.includes("\n")
+      ? item
+          .split("\n")
+          .map((line, lineIndex) => (lineIndex === 0 ? `${index + 1}) ${line}` : `   ${line}`))
+      : [`${index + 1}) ${item}`];
+    return index === values.length - 1 ? body : [...body, ""];
+  });
 }
 
 function asTags(value: unknown) {
@@ -127,20 +166,20 @@ export async function POST(request: Request) {
     }
 
     const data = await openaiJson<AiSocialFill>({
-      system: `You write Facebook, Instagram, and ad copy for FemaleBazaar, a Pakistan women's store.
+      system: `You write Facebook and Instagram ad copy for FemaleBazaar, a Pakistan women's store.
 Return JSON only. English only. Never use Urdu or Roman Urdu.
-Write for THIS product only. Sound warm, pretty, exciting, and shoppable.
-Use lots of pretty emojis (🌸💖✨🎀💕🔥😍🛍️). Every social line should start with an emoji.`,
-      user: `Create social + ads content for:
+Write for THIS product only. Sound exciting, pretty, and shoppable — like a bumper sale ad that stops the scroll.
+Use emojis (🔥💥✨💖🎀😍🛍️). Do not invent a fake discount.`,
+      user: `Create social + Facebook/Instagram ads copy for:
 - Product name: ${name}
 - Category: ${category}
 - Subcategory: ${subcategory || "None"}
 - Material: ${material || "Unknown"}
 - Price: ${priceLabel}
-- Sale is ${sale.onSale ? `ON (${sale.savePct}% off)` : "OFF — do not invent a discount"}
+- Sale is ${sale.onSale ? `ON — bumper offer, limited sale, ${sale.savePct}% off. Was ${money(sale.regular)}, now ${money(sale.sale)}.` : "OFF — do not write SALE, OFF, or a fake discount. Still make it exciting."}
 - Buy URL (use this exact URL): ${buyUrl}
 ${idea ? `- Product idea: ${idea}` : ""}
-${images.length ? `- Product photos:\n${images.map((url) => `  ${url}`).join("\n")}` : "- Product photos: none uploaded yet"}
+${images.length ? `- Product photos:\n${images.map((url) => `  ${url}`).join("\n")}` : ""}
 
 Return this JSON shape:
 {
@@ -149,10 +188,9 @@ Return this JSON shape:
   "hashtags": ["FemaleBazaar", "BuyOnlinePakistan", "..."],
   "altText": "one sentence image description",
   "firstComment": "short first comment with extra hashtags and the buy URL",
-  "adsHeadline": "short punchy ad heading with 1-2 emojis",
-  "adsWhy": ["reason 1", "reason 2", "reason 3"],
-  "adsWho": ["who it is for 1", "who it is for 2"],
-  "adsImageTips": ["how to use photo 1", "how to use photo 2", "how to use photo 3"]
+  "adsHeadlines": ["headline 1", "headline 2", "headline 3", "headline 4"],
+  "adsPrimary": ["primary text 1", "primary text 2", "primary text 3", "primary text 4"],
+  "adsDescriptions": ["description 1", "description 2", "description 3", "description 4"]
 }
 
 Rules:
@@ -160,12 +198,10 @@ Rules:
 - Mention comfort, quality, Pakistan delivery / cash on delivery when it fits
 - ${sale.onSale ? `Celebrate the real sale: was ${money(sale.regular)}, now ${money(sale.sale)}, save ${sale.savePct}%.` : "Do not invent a fake discount or sale."}
 - 12 to 18 hashtags without the # symbol in JSON (we add # later)
-- Mix brand, product type, category, Pakistan, and shop intent
-- No spam like follow4follow. No competitor brand names
 - firstComment must include the exact buy URL ${buyUrl}
-- adsHeadline max 40 characters
-- adsWhy, adsWho, adsImageTips: short, pretty, each under 90 characters
-- adsImageTips must talk about using the product photos as a carousel / ad images
+- adsHeadlines: EXACTLY 4. Max 40 characters each. Include the product name in at least 2. ${sale.onSale ? `At least 2 must feel like a bumper offer / limited sale.` : "Punchy product-name headlines. No fake SALE."}
+- adsPrimary: EXACTLY 4. Each 2 to 5 short lines in ONE string using \\n. Emojis. Product name. ${sale.onSale ? "Say bumper offer / limited time and the real prices." : "Shoppable and pretty, no fake discount."} End with a call to shop. Cash on delivery when it fits.
+- adsDescriptions: EXACTLY 4. Max 60 characters. Short line under the headline (price, COD, or a benefit).
 - Never use dashboard.femalebazaar.com`,
     });
 
@@ -177,15 +213,53 @@ Rules:
       String(data.firstComment || "").trim(),
       buyUrl,
     );
-    const adsHeadline = withShopLinks(
-      String(data.adsHeadline || "").trim() ||
-        (sale.onSale ? `🔥 ${sale.savePct}% Off ${name}` : `✨ ${name}`),
-      buyUrl,
+    const adsHeadlines = padList(
+      asLines(data.adsHeadlines, 4).map((line) => withShopLinks(line, buyUrl)),
+      sale.onSale
+        ? [
+            `🔥 Bumper Offer ${sale.savePct}% OFF`,
+            `Limited Sale · ${clip(name, 22)}`,
+            clip(name, 40),
+            `Was ${money(sale.regular)} → ${money(sale.sale)}`,
+          ]
+        : [
+            `✨ ${clip(name, 32)}`,
+            `Shop ${clip(name, 28)}`,
+            `${clip(category, 20)} · FemaleBazaar`,
+            `${clip(name, 24)} · COD`,
+          ],
     );
-    const adsWhy = asLines(data.adsWhy, 4).map((line) => withShopLinks(line, buyUrl));
-    const adsWho = asLines(data.adsWho, 3).map((line) => withShopLinks(line, buyUrl));
-    const adsImageTips = asLines(data.adsImageTips, 4).map((line) =>
-      withShopLinks(line, buyUrl),
+    const adsPrimary = padList(
+      asRichLines(data.adsPrimary, 4).map((line) => withShopLinks(line, buyUrl)),
+      sale.onSale
+        ? [
+            `🔥 BUMPER OFFER — LIMITED SALE\n${name}\nWas ${money(sale.regular)} → Now ${money(sale.sale)} (${sale.savePct}% OFF)\nCash on delivery across Pakistan. Shop now 💕`,
+            `⏳ Limited time only!\nGrab ${name} before the deal ends.\nSave ${sale.savePct}% today — now ${money(sale.sale)}.\nEasy returns · FemaleBazaar 🇵🇰`,
+            `😍 ${name}\nThe pretty pick everyone wants — now on a bumper offer.\nWas ${money(sale.regular)}. Now ${money(sale.sale)}.\nTap Shop to order with COD.`,
+            `💥 Sale alert on ${name}\n${sale.savePct}% OFF for a short time only.\nSoft, shoppable, and delivered to your door.\nOrder now on FemaleBazaar.`,
+          ]
+        : [
+            `✨ ${name}\nThe pretty pick your cart needs.\nCash on delivery across Pakistan.\nTap Shop — FemaleBazaar 💕`,
+            `😍 Meet ${name}\nMade for everyday comfort and a cute look.\nEasy returns. Fast, friendly support.\nShop now on FemaleBazaar.`,
+            `🛍️ ${name} is here\nQuality ${category.toLowerCase()} without the fuss.\nOrder today. Pay on delivery.\nFemaleBazaar Pakistan 🇵🇰`,
+            `💖 ${name}\nAdd to cart and treat yourself.\nDiscreet box · Easy returns · COD\nShop FemaleBazaar now.`,
+          ],
+    );
+    const adsDescriptions = padList(
+      asLines(data.adsDescriptions, 4).map((line) => withShopLinks(line, buyUrl)),
+      sale.onSale
+        ? [
+            `Now ${money(sale.sale)} · ${sale.savePct}% off`,
+            `Limited sale · Shop today`,
+            `COD across Pakistan`,
+            clip(name, 40),
+          ]
+        : [
+            `Shop ${clip(name, 28)}`,
+            `Cash on delivery · Easy returns`,
+            `FemaleBazaar Pakistan`,
+            `Order today · COD`,
+          ],
     );
 
     const saleBlock = sale.onSale
@@ -216,45 +290,30 @@ Rules:
       .trim();
 
     const adsContent = [
-      "✨ HEADLINE",
-      adsHeadline,
+      sale.onSale ? "🔥 BUMPER OFFER · LIMITED SALE" : "✨ SHOP THIS LOOK",
+      name,
+      sale.onSale
+        ? `Was ${money(sale.regular)} → Now ${money(sale.sale)} (${sale.savePct}% OFF)`
+        : body.price?.trim()
+          ? money(Number(body.price))
+          : "",
+      sale.onSale ? "Hurry — this deal will not last ⏳" : "Cash on delivery · Easy returns",
       "",
-      ...(sale.onSale
-        ? [
-            "🔥 SALE",
-            `Was ${money(sale.regular)}`,
-            `Now ${money(sale.sale)}`,
-            `You save ${sale.savePct}% today`,
-            "",
-          ]
-        : ["💰 PRICE", body.price?.trim() ? money(Number(body.price)) : "Add your price", ""]),
-      "💖 WHY YOU'LL LOVE IT",
-      ...(adsWhy.length ? adsWhy.map((line) => `• ${line}`) : [`• Soft, pretty, and made for everyday comfort`]),
-      "",
-      "👩 WHO IT'S FOR",
-      ...(adsWho.length
-        ? adsWho.map((line) => `• ${line}`)
-        : [`• Women who want cute ${category.toLowerCase()} without the fuss`]),
-      "",
-      "📸 USE THESE IMAGES",
-      ...(adsImageTips.length
-        ? adsImageTips.map((line, index) => `${index + 1}) ${line}`)
-        : [
-            "1) First photo = best hero shot, zoom in on the product",
-            "2) Second photo = close-up of fabric / detail",
-            "3) Third photo = lifestyle / how it looks on",
-          ]),
-      ...(images.length
-        ? ["", "Product photos to upload:", ...images.map((url) => `• ${url}`)]
-        : ["", "Upload the product photos as a 3-image carousel. Put the prettiest shot first."]),
-      "",
-      "🛒 SHOP NOW",
+      "━━━━━━━━━━━━━━━━",
+      "HEADLINES (pick 1)",
+      ...numbered(adsHeadlines),
+      "━━━━━━━━━━━━━━━━",
+      "PRIMARY TEXT (pick 1)",
+      ...numbered(adsPrimary),
+      "━━━━━━━━━━━━━━━━",
+      "DESCRIPTIONS (pick 1)",
+      ...numbered(adsDescriptions),
+      "━━━━━━━━━━━━━━━━",
+      "SHOP LINK",
       buyUrl,
-      "",
-      "✅ WHY BUY FROM FEMALEBAZAAR",
-      "• Cash on delivery across Pakistan",
-      "• Easy returns",
-      "• Fast, friendly support",
+      ...(images.length
+        ? ["", "PHOTOS", ...images.map((url, index) => `${index + 1}) ${url}`)]
+        : []),
     ]
       .join("\n")
       .replace(/\n{3,}/g, "\n\n")
