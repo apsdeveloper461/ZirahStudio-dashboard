@@ -158,6 +158,7 @@ export const navItems: NavItem[] = [
     ],
   },
   { label: "Orders", href: "/orders", icon: "orders" },
+  { label: "Profit", href: "/profit", icon: "profit" },
   { label: "Customers", href: "/customers", icon: "customers" },
   {
     label: "Coupons",

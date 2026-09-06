@@ -291,6 +291,7 @@ function mapAdminOrder(row: AdminOrder): Order {
     note: row.note || undefined,
     trackingNumber: row.trackingNumber || undefined,
     courier: row.courier || undefined,
+    profit: Number(row.profit || 0),
   };
 }
 
@@ -309,6 +310,8 @@ export default function OrdersPage() {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Order | null>(null);
   const [saving, setSaving] = useState(false);
+  const [profitInput, setProfitInput] = useState("");
+  const [savingProfit, setSavingProfit] = useState(false);
 
   const selected = orders.find((order) => order.id === selectedId) ?? null;
 
@@ -357,6 +360,11 @@ export default function OrdersPage() {
         : selected.status;
     setNextStatus(fallback);
   }, [selected?.id, selected?.status]);
+
+  useEffect(() => {
+    if (!selected) return;
+    setProfitInput(selected.profit ? String(selected.profit) : "");
+  }, [selected?.id, selected?.profit]);
 
   useEffect(() => {
     if (!toast) return;
@@ -418,12 +426,18 @@ export default function OrdersPage() {
   }
 
   async function changeStatus(order: Order, status: OrderStatus) {
-    updateOrder(order.id, { status });
+    updateOrder(order.id, {
+      status,
+      profit: Number(profitInput) || order.profit || 0,
+    });
     setToast(`Order #${order.id} → ${status}`);
     setMenuId(null);
     if (order.rowId) {
       try {
-        await updateAdminOrder(order.rowId, { status });
+        await updateAdminOrder(order.rowId, {
+          status,
+          profit: Number(profitInput) || order.profit || 0,
+        });
       } catch (error) {
         setToast(error instanceof Error ? error.message : "Could not update status");
       }
@@ -443,6 +457,29 @@ export default function OrdersPage() {
       }
     }
     setToast(`Tracking saved for #${order.id}`);
+  }
+
+  async function saveProfit(order: Order) {
+    const amount = Number(profitInput) || 0;
+    updateOrder(order.id, { profit: amount });
+    if (!order.rowId) {
+      setToast("Profit saved locally");
+      return;
+    }
+    setSavingProfit(true);
+    try {
+      const { item } = await updateAdminOrder(order.rowId, { profit: amount });
+      updateOrder(order.id, { profit: item.profit ?? amount });
+      setToast(
+        order.status === "Delivered"
+          ? "Profit saved and counted"
+          : "Profit saved. It will count when status is Delivered.",
+      );
+    } catch (error) {
+      setToast(error instanceof Error ? error.message : "Could not save profit");
+    } finally {
+      setSavingProfit(false);
+    }
   }
 
   async function copyText(value: string, label: string) {
@@ -1237,6 +1274,32 @@ export default function OrdersPage() {
                   <span>Total</span>
                   <span>{pkr(orderTotal(editing && draft ? draft : selected))}</span>
                 </div>
+                <label className="mt-3 block text-[12px] font-medium text-fb-mute">
+                  Your profit (Rs)
+                  <div className="mt-1 flex gap-2">
+                    <input
+                      type="number"
+                      min={0}
+                      value={profitInput}
+                      onChange={(e) => setProfitInput(e.target.value)}
+                      placeholder="0"
+                      className="h-10 flex-1 rounded-lg border border-fb-line px-3 text-[13px] text-fb-ink outline-none focus:border-fb-pink"
+                    />
+                    <button
+                      type="button"
+                      disabled={savingProfit}
+                      onClick={() => void saveProfit(selected)}
+                      className="admin-btn shrink-0"
+                    >
+                      {savingProfit ? "Saving..." : "Save"}
+                    </button>
+                  </div>
+                  <p className="mt-1 text-[11px] font-normal text-fb-mute">
+                    {selected.status === "Delivered"
+                      ? "This profit is counted in the Profit tab."
+                      : "This profit counts in the Profit tab when status is Delivered."}
+                  </p>
+                </label>
                 {editing && draft ? (
                   <label className="mt-2 block text-[12px] text-fb-mute">
                     Payment

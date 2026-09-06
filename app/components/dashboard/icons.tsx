@@ -152,6 +152,13 @@ export function NavIcon({ name, className }: { name: string; className?: string 
           <path d="M15 7h4v4" stroke={common} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
+    case "profit":
+      return (
+        <svg className={className} width="18" height="18" viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="12" r="8.2" stroke={common} strokeWidth="1.7" />
+          <path d="M12 8v8M9.8 10.2c.6-.8 1.4-1.2 2.2-1.2 1.4 0 2.2.8 2.2 1.8s-.8 1.7-2.4 2.1c-1.5.4-2.3 1-2.3 2.1 0 1 .9 1.8 2.4 1.8.9 0 1.7-.3 2.3-1" stroke={common} strokeWidth="1.7" strokeLinecap="round" />
+        </svg>
+      );
     case "analytics":
     case "traffic":
     case "reports":

@@ -408,6 +408,7 @@ export type AdminOrder = {
   trackingNumber: string
   courier: string
   createdAt: string
+  profit?: number
   items: AdminOrderItem[]
 }
 
@@ -430,6 +431,7 @@ export function updateAdminOrder(
     paymentMethod?: string
     shipping?: number
     discount?: number
+    profit?: number
     items?: { id: string; name?: string; size?: string; color?: string; price?: number; qty?: number }[]
   },
 ) {
@@ -712,5 +714,54 @@ export function sendContactReply(id: string, reply: string) {
   return request<{ item: AdminContactMessage; ok: boolean }>(`/api/contact/${id}/reply`, {
     method: 'POST',
     body: JSON.stringify({ reply }),
+  })
+}
+
+export type FinancePeriod = {
+  profit: number
+  ads: number
+  net: number
+}
+
+export type AdSpendItem = {
+  id: string
+  productId: string
+  productName: string
+  amount: number
+  date: string
+  note: string
+}
+
+export type FinanceSummary = {
+  today: FinancePeriod
+  week: FinancePeriod
+  month: FinancePeriod
+  all: FinancePeriod
+  dailySeries: { day: string; profit: number; ads: number }[]
+  deliveredProfits: { orderId: string; orderNumber: string; amount: number; day: string }[]
+  adsByProduct: { productId: string; productName: string; amount: number }[]
+  adsSpend: AdSpendItem[]
+}
+
+export function fetchFinance() {
+  return request<FinanceSummary>('/api/finance')
+}
+
+export function createAdSpend(payload: {
+  productId?: string
+  productName?: string
+  amount: number
+  date?: string
+  note?: string
+}) {
+  return request<FinanceSummary & { item: AdSpendItem }>('/api/finance/ads', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function deleteAdSpend(id: string) {
+  return request<FinanceSummary>(`/api/finance/ads/${id}`, {
+    method: 'DELETE',
   })
 }

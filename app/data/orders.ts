@@ -51,6 +51,7 @@ export type Order = {
   note?: string;
   trackingNumber?: string;
   courier?: string;
+  profit?: number;
 };
 
 export const COURIERS = [
